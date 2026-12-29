@@ -2,6 +2,10 @@ package cl.joako.kcalratio
 
 import android.Manifest
 import android.app.AlertDialog
+import java.util.Locale
+import java.time.format.DateTimeFormatter
+import androidx.core.graphics.ColorUtils
+import android.animation.ValueAnimator
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
@@ -41,9 +45,17 @@ private val OFF = listOf("energy-kcal_100g", "sugars_100g", "fiber_100g", "prote
 private val USDA = listOf(listOf("208", "958", "957"), listOf("269", "269.3"), listOf("291"), listOf("203"), listOf("205"), listOf("204"))
 
 private val MEALS = listOf("Desayuno", "Almuerzo", "Cena", "Snacks")
-private val BLUE = Color.rgb(0, 102, 238)
-private val INK = Color.rgb(30, 34, 45)
-private val TRACK = Color.rgb(228, 231, 238)
+private var BLUE = 0
+private var INK = 0
+private var TRACK = 0
+private var CARD = 0
+
+private class Style(val name: String, val accent: String, val gradient: Boolean = false, val glow: Boolean = false)
+private val STYLES = listOf(
+    Style("Azul", "#0066EE"), Style("Verde", "#1E9E5A"), Style("Morado", "#7C4DFF"),
+    Style("Atardecer (degradado)", "#F4672A", gradient = true),
+    Style("Océano (degradado)", "#0097A7", gradient = true),
+    Style("Neón (brillo)", "#E0249A", gradient = true, glow = true))
 
 data class Food(val name: String, val values: List<Double?>)
 
@@ -51,6 +63,10 @@ class MainActivity : ComponentActivity() {
     private val prefs by lazy { getSharedPreferences("data", MODE_PRIVATE) }
     private lateinit var list: LinearLayout
     private var meal = "Snacks"
+    private var day: LocalDate = LocalDate.now()
+    private var followToday = true
+    private val dark get() = prefs.getBoolean("dark", false)
+    private val style get() = STYLES[prefs.getInt("style", 0).coerceIn(STYLES.indices)]
     private val photo by lazy { File(cacheDir, "label.jpg") }
     private val photoUri: Uri by lazy { FileProvider.getUriForFile(this, "$packageName.files", photo) }
 
@@ -61,15 +77,22 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(state: Bundle?) {
-        setTheme(android.R.style.Theme_DeviceDefault_Light_NoActionBar)
+        setTheme(if (dark) android.R.style.Theme_DeviceDefault_NoActionBar else android.R.style.Theme_DeviceDefault_Light_NoActionBar)
+        BLUE = Color.parseColor(style.accent)
+        INK = Color.parseColor(if (dark) "#ECEEF3" else "#1E222D")
+        TRACK = Color.parseColor(if (dark) "#353A47" else "#E4E7EE")
+        CARD = Color.parseColor(if (dark) "#1C1F28" else "#FFFFFF")
         super.onCreate(state)
         meal = state?.getString("meal") ?: "Snacks"
+        state?.getString("day")?.let { day = LocalDate.parse(it); followToday = state?.getBoolean("follow") == true }
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(14)) }
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; fitsSystemWindows = true; setBackgroundColor(Color.rgb(242, 243, 247))
+            orientation = LinearLayout.VERTICAL; fitsSystemWindows = true; val base = Color.parseColor(if (dark) "#101218" else "#F2F3F7")
+            val top = if (style.gradient) ColorUtils.blendARGB(base, BLUE, 0.35f) else base
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, base))
         }
         root.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f))
-        val bar = LinearLayout(this).apply { setBackgroundColor(Color.WHITE) }
+        val bar = LinearLayout(this).apply { setBackgroundColor(CARD) }
         fun tab(t: String, action: () -> Unit) = bar.addView(
             text(t, 14f, BLUE, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(18), 0, dp(18)); setOnClickListener { action() } },
             LinearLayout.LayoutParams(0, -2, 1f))
@@ -78,7 +101,6 @@ class MainActivity : ComponentActivity() {
             meal = when (LocalTime.now().hour) { in 5..10 -> "Desayuno"; in 11..15 -> "Almuerzo"; in 19..23 -> "Cena"; else -> "Snacks" }
             startScan()
         }
-        tab("⚙ Clave USDA") { usdaKey() }
         root.addView(bar)
         setContentView(root)
         render()
@@ -86,13 +108,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(out: Bundle) {
         out.putString("meal", meal)
+        out.putString("day", day.toString())
+        out.putBoolean("follow", followToday)
         super.onSaveInstanceState(out)
     }
 
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
     private fun num(s: String) = s.trim().replace(',', '.').toDoubleOrNull()
-    private fun log() = JSONArray(prefs.getString(LocalDate.now().toString(), "[]"))
-    private fun save(a: JSONArray) = prefs.edit().putString(LocalDate.now().toString(), a.toString()).apply()
+    private fun log() = JSONArray(prefs.getString(day.toString(), "[]"))
+    private fun save(a: JSONArray) = prefs.edit().putString(day.toString(), a.toString()).apply()
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun goal(k: String) = num(prefs.getString("goal_$k", "").orEmpty())?.takeIf { it > 0 }
     private fun fmt(v: Double) = "%.0f".format(v)
@@ -105,12 +129,24 @@ class MainActivity : ComponentActivity() {
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(16), dp(12), dp(16), dp(12))
-        background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(14).toFloat() }
+        background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(14).toFloat()
+            if (style.glow) setStroke(dp(2), BLUE)
+        }
         list.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
     }
 
     private fun ring(progress: Float, center: String) = object : View(this) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var anim = 0f
+        init { if (style.glow) setLayerType(LAYER_TYPE_SOFTWARE, null) }
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 700
+                addUpdateListener { anim = it.animatedValue as Float; invalidate() }
+                start()
+            }
+        }
         override fun onDraw(c: Canvas) {
             val r = minOf(width, height) / 2f - dp(8)
             val x = width / 2f
@@ -118,7 +154,9 @@ class MainActivity : ComponentActivity() {
             paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(10).toFloat(); paint.color = TRACK
             c.drawCircle(x, y, r, paint)
             paint.color = if (progress > 1f) Color.rgb(220, 60, 60) else BLUE
-            c.drawArc(x - r, y - r, x + r, y + r, -90f, 360f * progress.coerceIn(0f, 1f), false, paint)
+            if (style.glow) paint.setShadowLayer(dp(7).toFloat(), 0f, 0f, paint.color)
+            c.drawArc(x - r, y - r, x + r, y + r, -90f, 360f * progress.coerceIn(0f, 1f) * anim, false, paint)
+            paint.clearShadowLayer()
             paint.style = Paint.Style.FILL; paint.textAlign = Paint.Align.CENTER
             paint.color = INK; paint.textSize = dp(24).toFloat(); paint.isFakeBoldText = true
             c.drawText(center, x, y + dp(4), paint)
@@ -151,13 +189,76 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putString("key", it[0].trim()).apply()
     }
 
+    private fun header() {
+        val today = LocalDate.now()
+        val title = when (day) {
+            today -> "Hoy"
+            today.minusDays(1) -> "Ayer"
+            else -> day.format(DateTimeFormatter.ofPattern("d 'de' MMMM", Locale("es")))
+        }
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        row.addView(text(title, 26f, INK, true), LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(text("⚙", 28f, BLUE).apply {
+            contentDescription = "Ajustes"; setPadding(dp(16), dp(4), dp(4), dp(4)); setOnClickListener { settings() }
+        })
+        list.addView(row)
+    }
+
+    /** Hoy queda a la derecha; al deslizar se avanza hacia días anteriores. */
+    private fun calendar() {
+        val today = LocalDate.now()
+        val first = (prefs.all.keys.filter { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }.map { LocalDate.parse(it) } +
+            today.minusDays(60)).minOf { it.toEpochDay() }
+        val row = LinearLayout(this)
+        var selected: View? = null
+        for (n in first..today.toEpochDay()) {
+            val d = LocalDate.ofEpochDay(n)
+            val active = d == day
+            val mark = if (prefs.getString(d.toString(), "[]") != "[]") "•" else " "
+            val week = d.format(DateTimeFormatter.ofPattern("EEE", Locale("es")))
+            val cell = text("$week\n${d.dayOfMonth}\n$mark", 13f, if (active) Color.WHITE else INK, active).apply {
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply { setColor(if (active) BLUE else CARD); cornerRadius = dp(12).toFloat() }
+                setOnClickListener { day = d; followToday = d == LocalDate.now(); render() }
+            }
+            row.addView(cell, LinearLayout.LayoutParams(dp(48), -2).apply { marginEnd = dp(6) })
+            if (active) selected = cell
+        }
+        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+        list.addView(scroll, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        scroll.post { selected?.let { scroll.scrollTo(it.left - (scroll.width - it.width) / 2, 0) } }
+    }
+
+    private fun settings() {
+        val options = arrayOf("Apariencia: ${if (dark) "oscura" else "clara"}", "Tema: ${style.name}", "Clave USDA")
+        AlertDialog.Builder(this).setTitle("Ajustes").setItems(options) { _, i ->
+            when (i) {
+                0 -> choose("Apariencia", arrayOf("Clara", "Oscura"), if (dark) 1 else 0) { prefs.edit().putBoolean("dark", it == 1).apply() }
+                1 -> choose("Tema", STYLES.map { it.name }.toTypedArray(), STYLES.indexOf(style)) { prefs.edit().putInt("style", it).apply() }
+                else -> usdaKey()
+            }
+        }.setNegativeButton("Cerrar", null).show()
+    }
+
+    private fun choose(title: String, options: Array<String>, current: Int, done: (Int) -> Unit) {
+        AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(options, current) { dialog, i ->
+            done(i); dialog.dismiss(); recreate()
+        }.show()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (followToday && day != LocalDate.now()) { day = LocalDate.now(); render() }
+    }
+
     private fun render() {
         list.removeAllViews()
         val items = log()
         val all = (0 until items.length()).map { items.getJSONObject(it) }
         val totals = KEYS.map { k -> all.sumOf { it.optDouble(k, 0.0) } }
 
-        list.addView(text("Hoy", 26f, INK, true))
+        header()
+        calendar()
         card().apply {
             addView(text("Calorías", 18f, INK, true))
             val g = goal("kcal")
