@@ -14,6 +14,7 @@ import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -457,6 +458,36 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Vaso dibujado: más ancho arriba, con agua cuando está lleno. */
+    private fun glassView(full: Boolean) = object : View(this) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        private fun shape(top: Float, inset: Float): Path {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val half = minOf(w * 0.42f, h * 0.36f)
+            val bottom = h - dp(3)
+            fun side(y: Float) = half * (1f - 0.28f * (y - dp(3)) / (bottom - dp(3))) - inset
+            return Path().apply {
+                moveTo(w / 2 - side(top), top)
+                lineTo(w / 2 + side(top), top)
+                lineTo(w / 2 + side(bottom), bottom - inset)
+                lineTo(w / 2 - side(bottom), bottom - inset)
+                close()
+            }
+        }
+
+        override fun onDraw(c: Canvas) {
+            if (full) {
+                paint.style = Paint.Style.FILL; paint.color = BLUE
+                c.drawPath(shape(height * 0.24f, dp(3).toFloat()), paint)
+            }
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(2).toFloat()
+            paint.strokeJoin = Paint.Join.ROUND; paint.color = if (full) INK else Color.GRAY
+            c.drawPath(shape(dp(3).toFloat(), 0f), paint)
+        }
+    }
+
     private fun waterCard() = card().apply {
         val key = "water_$day"
         val count = prefs.getInt(key, 0)
@@ -464,13 +495,11 @@ class MainActivity : ComponentActivity() {
         for (line in 0..1) {
             val row = LinearLayout(context)
             for (i in line * 5 until line * 5 + 5) {
-                val glass = centered("💧", 22f).apply {
-                    setPadding(0, dp(12), 0, dp(12)); background = rounded(if (i < count) BLUE else TRACK, 12)
-                    alpha = if (i < count) 1f else 0.6f
+                val glass = glassView(i < count).apply {
                     contentDescription = "200 ml"
                     setOnClickListener { prefs.edit().putInt(key, if (count == i + 1) i else i + 1).apply(); render() }
                 }
-                row.addView(glass, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(6), dp(3), 0) })
+                row.addView(glass, LinearLayout.LayoutParams(0, dp(58), 1f).apply { setMargins(dp(3), dp(6), dp(3), 0) })
             }
             addView(row)
         }
