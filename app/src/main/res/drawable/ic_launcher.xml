@@ -1,0 +1,18 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+  <background><color android:color="#1C1F26"/></background>
+  <foreground>
+    <vector android:width="108dp" android:height="108dp"
+        android:viewportWidth="108" android:viewportHeight="108">
+      <group android:scaleX="0.141" android:scaleY="0.141"
+          android:translateX="17.9" android:translateY="17.9">
+        <path android:pathData="M256,112a144,144 0,1 1,0 288a144,144 0,1 1,0 -288"
+            android:strokeColor="#3A3F4B" android:strokeWidth="30"/>
+        <path android:pathData="M256,112A144,144 0,1 1,112 256"
+            android:strokeColor="#F4F4F2" android:strokeWidth="30" android:strokeLineCap="round"/>
+        <path android:pathData="M218,188V324M298,188L222,260M250,236L304,324"
+            android:strokeColor="#F4F4F2" android:strokeWidth="30"
+            android:strokeLineCap="round" android:strokeLineJoin="round"/>
+      </group>
+    </vector>
+  </foreground>
+</adaptive-icon>
