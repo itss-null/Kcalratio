@@ -71,7 +71,7 @@ private val STYLES = listOf(
     Style("Dorado", "#C98A00", listOf("#7A4A00", "#E0A100", "#FFE58A")),
     Style("Neón", "#E0249A", listOf("#12002F", "#E0249A", "#00E5FF"), glow = true))
 
-private val EN = mapOf("porción" to "serving", "1 porción =   " to "1 serving =   ", "Hoy" to "Today", "Ayer" to "Yesterday", "Ajustes" to "Settings", "Apariencia" to "Appearance", "Temas" to "Themes", "Clara" to "Light", "Oscura" to "Dark", "Idioma" to "Language", "Mis metas" to "My goals", "Clave USDA" to "USDA key", "Guardada" to "Saved", "Sin configurar" to "Not set", "Calorías" to "Calories", "Nutrientes" to "Nutrients", "Calorías (kcal)" to "Calories (kcal)", "Azúcares (g)" to "Sugars (g)", "Fibra (g)" to "Fiber (g)", "Proteínas (g)" to "Protein (g)", "Carbohidratos (g)" to "Carbs (g)", "Grasas (g)" to "Fat (g)", "Desayuno" to "Breakfast", "Almuerzo" to "Lunch", "Cena" to "Dinner", "Snacks" to "Snacks", "＋ AGREGAR ALIMENTO" to "＋ ADD FOOD", "consumidas" to "eaten", "restantes" to "left", "proteínas" to "protein", "carbs" to "carbs", "grasas" to "fat", "▥  Escanear código de barras" to "▥  Scan barcode", "◉  Fotografiar etiqueta" to "◉  Photograph label", "✎  Ingresar a mano" to "✎  Manual entry", "▥  Escanear" to "▥  Scan", "✎  Manual" to "✎  Manual", "Buscar alimento" to "Search food", "Buscar en Open Food Facts" to "Search Open Food Facts", "Buscar en USDA (en inglés)" to "Search USDA", "Los resultados aparecerán aquí" to "Results appear here", "Sin resultados" to "No results", "Alimento" to "Food", "Nombre del alimento" to "Food name", "Producto sin nombre" to "Unnamed product", "Alimento propio" to "Own food", "Sin categoría" to "No category", "Información nutricional   ⌄" to "Nutrition facts   ⌄", "Valores por 100 g/ml (editables)" to "Values per 100 g/ml (editable)", "Sin dato" to "No data", "Cantidad   " to "Amount   ", "Datos de la base externa; compáralos con el envase. — = sin dato" to "External database data; check the package. — = no data", "Clave gratis de api.data.gov" to "Free key from api.data.gov", "Pega tu clave" to "Paste your key", "GUARDAR CLAVE" to "SAVE KEY", "GUARDAR METAS" to "SAVE GOALS", "Clave guardada" to "Key saved", "Metas guardadas" to "Goals saved", "Falta la cantidad" to "Enter an amount", "La base no tiene sus calorías; ingrésalo a mano" to "No calories in database; add it manually", "Escribe un alimento" to "Type a food", "Guarda tu clave USDA en Ajustes" to "Save your USDA key in Settings", "Cargando…" to "Loading…", "Falta el permiso de cámara" to "Camera permission needed", "Bienvenido a KcalRatio" to "Welcome to KcalRatio", "Tu registro de comidas, libre y en tu teléfono." to "Your food log, open source and on your phone.", "Tus metas" to "Your goals", "Opcional. Puedes cambiarlas después." to "Optional. You can change them later.", "Opcional. Solo para buscar en USDA." to "Optional. Only for USDA search.", "Continuar" to "Continue", "Omitir" to "Skip", "Empezar" to "Start")
+private val EN = mapOf("Colores sólidos" to "Solid colors", "Degradados" to "Gradients", "porción" to "serving", "1 porción =   " to "1 serving =   ", "Hoy" to "Today", "Ayer" to "Yesterday", "Ajustes" to "Settings", "Apariencia" to "Appearance", "Temas" to "Themes", "Clara" to "Light", "Oscura" to "Dark", "Idioma" to "Language", "Mis metas" to "My goals", "Clave USDA" to "USDA key", "Guardada" to "Saved", "Sin configurar" to "Not set", "Calorías" to "Calories", "Nutrientes" to "Nutrients", "Calorías (kcal)" to "Calories (kcal)", "Azúcares (g)" to "Sugars (g)", "Fibra (g)" to "Fiber (g)", "Proteínas (g)" to "Protein (g)", "Carbohidratos (g)" to "Carbs (g)", "Grasas (g)" to "Fat (g)", "Desayuno" to "Breakfast", "Almuerzo" to "Lunch", "Cena" to "Dinner", "Snacks" to "Snacks", "＋ AGREGAR ALIMENTO" to "＋ ADD FOOD", "consumidas" to "eaten", "restantes" to "left", "proteínas" to "protein", "carbs" to "carbs", "grasas" to "fat", "▥  Escanear código de barras" to "▥  Scan barcode", "◉  Fotografiar etiqueta" to "◉  Photograph label", "✎  Ingresar a mano" to "✎  Manual entry", "▥  Escanear" to "▥  Scan", "✎  Manual" to "✎  Manual", "Buscar alimento" to "Search food", "Buscar en Open Food Facts" to "Search Open Food Facts", "Buscar en USDA (en inglés)" to "Search USDA", "Los resultados aparecerán aquí" to "Results appear here", "Sin resultados" to "No results", "Alimento" to "Food", "Nombre del alimento" to "Food name", "Producto sin nombre" to "Unnamed product", "Alimento propio" to "Own food", "Sin categoría" to "No category", "Información nutricional   ⌄" to "Nutrition facts   ⌄", "Valores por 100 g/ml (editables)" to "Values per 100 g/ml (editable)", "Sin dato" to "No data", "Cantidad   " to "Amount   ", "Datos de la base externa; compáralos con el envase. — = sin dato" to "External database data; check the package. — = no data", "Clave gratis de api.data.gov" to "Free key from api.data.gov", "Pega tu clave" to "Paste your key", "GUARDAR CLAVE" to "SAVE KEY", "GUARDAR METAS" to "SAVE GOALS", "Clave guardada" to "Key saved", "Metas guardadas" to "Goals saved", "Falta la cantidad" to "Enter an amount", "La base no tiene sus calorías; ingrésalo a mano" to "No calories in database; add it manually", "Escribe un alimento" to "Type a food", "Guarda tu clave USDA en Ajustes" to "Save your USDA key in Settings", "Cargando…" to "Loading…", "Falta el permiso de cámara" to "Camera permission needed", "Bienvenido a KcalRatio" to "Welcome to KcalRatio", "Tu registro de comidas, libre y en tu teléfono." to "Your food log, open source and on your phone.", "Tus metas" to "Your goals", "Opcional. Puedes cambiarlas después." to "Optional. You can change them later.", "Opcional. Solo para buscar en USDA." to "Optional. Only for USDA search.", "Continuar" to "Continue", "Omitir" to "Skip", "Empezar" to "Start")
 
 data class Food(val name: String, val values: List<Double?>, val editable: Boolean = true, val detail: String = "", val serving: Double? = null)
 
@@ -361,8 +361,11 @@ class MainActivity : ComponentActivity() {
 
     private fun themeStrip() = card().apply {
         addView(text("Temas", 18f, INK, true))
+        listOf("Colores sólidos" to true, "Degradados" to false).forEach { (title, solid) ->
+        addView(text(title, 13f, Color.GRAY))
         val row = LinearLayout(context)
         STYLES.forEachIndexed { i, t ->
+            if (t.sky.isEmpty() != solid) return@forEachIndexed
             val dot = centered(if (t == style) "✓" else "", 20f, Color.WHITE, true).apply {
                 val colors = if (t.sky.isEmpty()) listOf(t.accent, t.accent) else t.sky
                 background = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors.map { Color.parseColor(it) }.toIntArray()).apply {
@@ -375,6 +378,7 @@ class MainActivity : ComponentActivity() {
             row.addView(dot, LinearLayout.LayoutParams(dp(52), dp(52)).apply { setMargins(dp(4), dp(8), dp(4), dp(4)) })
         }
         addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+        }
     }
 
     /** Bienvenida de 3 páginas que se muestra la primera vez. */
@@ -435,7 +439,10 @@ class MainActivity : ComponentActivity() {
 
     private fun themes() {
         open("themes", "Temas")
-        STYLES.forEachIndexed { i, t -> preview(i, t) }
+        listOf("Colores sólidos" to true, "Degradados" to false).forEach { (title, solid) ->
+            list.addView(text(title, 18f, INK, true))
+            STYLES.forEachIndexed { i, t -> if (t.sky.isEmpty() == solid) preview(i, t) }
+        }
     }
 
     /** Miniatura con el fondo, la tarjeta, el brillo y el color de cada tema. */
