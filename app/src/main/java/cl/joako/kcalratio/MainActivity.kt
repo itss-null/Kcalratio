@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var list: LinearLayout
     private var meal = "Snacks"
     private var screen = "home"
+    private var calendarX: Int? = null
     private lateinit var bar: LinearLayout
     private var day: LocalDate = LocalDate.now()
     private var followToday = true
@@ -201,29 +202,33 @@ class MainActivity : ComponentActivity() {
         list.addView(row)
     }
 
-    /** Hoy queda a la derecha; al deslizar se avanza hacia días anteriores. */
+    /** Hoy queda al centro; los días futuros se ven en gris y no se pueden tocar. */
     private fun calendar() {
         val today = LocalDate.now()
         val first = (prefs.all.keys.filter { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }.map { LocalDate.parse(it) } +
             today.minusDays(60)).minOf { it.toEpochDay() }
         val row = LinearLayout(this)
-        var selected: View? = null
-        for (n in first..today.toEpochDay()) {
+        var todayCell: View? = null
+        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+        for (n in first..today.toEpochDay() + 30) {
             val d = LocalDate.ofEpochDay(n)
             val active = d == day
+            val future = d.isAfter(today)
             val mark = if (prefs.getString(d.toString(), "[]") != "[]") "•" else " "
             val week = d.format(DateTimeFormatter.ofPattern("EEE", Locale("es")))
-            val cell = text("$week\n${d.dayOfMonth}\n$mark", 13f, if (active) Color.WHITE else INK, active).apply {
+            val cell = text("$week\n${d.dayOfMonth}\n$mark", 13f, if (active) Color.WHITE else if (future) Color.GRAY else INK, active).apply {
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply { setColor(if (active) BLUE else CARD); cornerRadius = dp(12).toFloat() }
-                setOnClickListener { day = d; followToday = d == LocalDate.now(); render() }
+                if (future) alpha = 0.45f
+                else setOnClickListener { calendarX = scroll.scrollX; day = d; followToday = d == LocalDate.now(); render() }
             }
             row.addView(cell, LinearLayout.LayoutParams(dp(48), -2).apply { marginEnd = dp(6) })
-            if (active) selected = cell
+            if (d == today) todayCell = cell
         }
-        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
         list.addView(scroll, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-        scroll.post { selected?.let { scroll.scrollTo(it.left - (scroll.width - it.width) / 2, 0) } }
+        val keep = calendarX
+        calendarX = null
+        scroll.post { todayCell?.let { scroll.scrollTo(keep ?: (it.left - (scroll.width - it.width) / 2), 0) } }
     }
 
     override fun onResume() {
