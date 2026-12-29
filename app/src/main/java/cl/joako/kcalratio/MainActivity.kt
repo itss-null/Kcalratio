@@ -26,6 +26,7 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.text.Editable
 import android.widget.*
+import android.view.animation.DecelerateInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
@@ -54,12 +55,21 @@ private var INK = 0
 private var TRACK = 0
 private var CARD = 0
 
-private class Style(val name: String, val accent: String, val gradient: Boolean = false, val glow: Boolean = false)
+private class Style(val name: String, val accent: String, val sky: List<String> = emptyList(), val glow: Boolean = false)
 private val STYLES = listOf(
     Style("Azul", "#0066EE"), Style("Verde", "#1E9E5A"), Style("Morado", "#7C4DFF"),
-    Style("Atardecer (degradado)", "#F4672A", gradient = true),
-    Style("Océano (degradado)", "#0097A7", gradient = true),
-    Style("Neón (brillo)", "#E0249A", gradient = true, glow = true))
+    Style("Atardecer", "#F2664B", listOf("#4B2A7B", "#D9486E", "#FF9F45")),
+    Style("Océano", "#0097A7", listOf("#0B3C8C", "#0097A7", "#5EE7C8")),
+    Style("Aurora", "#12B886", listOf("#3B1E8F", "#0CA678", "#94F5A8")),
+    Style("Galaxia", "#8B5CF6", listOf("#0F0C45", "#5B21B6", "#DB2777")),
+    Style("Lava", "#E8440C", listOf("#5C0A0A", "#D9330B", "#FFB000")),
+    Style("Cereza", "#D6246E", listOf("#6D0F3F", "#E0407B", "#FFB3C7")),
+    Style("Lavanda", "#7E67D8", listOf("#8EC5FC", "#B79CF0", "#F5C3E8")),
+    Style("Menta", "#0E9F8E", listOf("#11998E", "#38EF7D", "#D4FC79")),
+    Style("Dorado", "#C98A00", listOf("#7A4A00", "#E0A100", "#FFE58A")),
+    Style("Neón", "#E0249A", listOf("#12002F", "#E0249A", "#00E5FF"), glow = true))
+
+private val EN = mapOf("Hoy" to "Today", "Ayer" to "Yesterday", "Ajustes" to "Settings", "Apariencia" to "Appearance", "Temas" to "Themes", "Clara" to "Light", "Oscura" to "Dark", "Idioma" to "Language", "Mis metas" to "My goals", "Clave USDA" to "USDA key", "Guardada" to "Saved", "Sin configurar" to "Not set", "Calorías" to "Calories", "Nutrientes" to "Nutrients", "Calorías (kcal)" to "Calories (kcal)", "Azúcares (g)" to "Sugars (g)", "Fibra (g)" to "Fiber (g)", "Proteínas (g)" to "Protein (g)", "Carbohidratos (g)" to "Carbs (g)", "Grasas (g)" to "Fat (g)", "Desayuno" to "Breakfast", "Almuerzo" to "Lunch", "Cena" to "Dinner", "Snacks" to "Snacks", "＋ AGREGAR ALIMENTO" to "＋ ADD FOOD", "consumidas" to "eaten", "restantes" to "left", "proteínas" to "protein", "carbs" to "carbs", "grasas" to "fat", "▥  Escanear código de barras" to "▥  Scan barcode", "◉  Fotografiar etiqueta" to "◉  Photograph label", "✎  Ingresar a mano" to "✎  Manual entry", "▥  Escanear" to "▥  Scan", "✎  Manual" to "✎  Manual", "Buscar alimento" to "Search food", "Buscar en Open Food Facts" to "Search Open Food Facts", "Buscar en USDA (en inglés)" to "Search USDA", "Los resultados aparecerán aquí" to "Results appear here", "Sin resultados" to "No results", "Alimento" to "Food", "Nombre del alimento" to "Food name", "Producto sin nombre" to "Unnamed product", "Alimento propio" to "Own food", "Sin categoría" to "No category", "Información nutricional   ⌄" to "Nutrition facts   ⌄", "Valores por 100 g/ml (editables)" to "Values per 100 g/ml (editable)", "Sin dato" to "No data", "Cantidad   " to "Amount   ", "Datos de la base externa; compáralos con el envase. — = sin dato" to "External database data; check the package. — = no data", "Clave gratis de api.data.gov" to "Free key from api.data.gov", "Pega tu clave" to "Paste your key", "GUARDAR CLAVE" to "SAVE KEY", "GUARDAR METAS" to "SAVE GOALS", "Clave guardada" to "Key saved", "Metas guardadas" to "Goals saved", "Falta la cantidad" to "Enter an amount", "La base no tiene sus calorías; ingrésalo a mano" to "No calories in database; add it manually", "Escribe un alimento" to "Type a food", "Guarda tu clave USDA en Ajustes" to "Save your USDA key in Settings", "Cargando…" to "Loading…", "Falta el permiso de cámara" to "Camera permission needed", "Bienvenido a KcalRatio" to "Welcome to KcalRatio", "Tu registro de comidas, libre y en tu teléfono." to "Your food log, open source and on your phone.", "Tus metas" to "Your goals", "Opcional. Puedes cambiarlas después." to "Optional. You can change them later.", "Opcional. Solo para buscar en USDA." to "Optional. Only for USDA search.", "Continuar" to "Continue", "Omitir" to "Skip", "Empezar" to "Start")
 
 data class Food(val name: String, val values: List<Double?>, val editable: Boolean = true, val detail: String = "")
 
@@ -96,32 +106,33 @@ class MainActivity : ComponentActivity() {
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(14)) }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; fitsSystemWindows = true; val base = Color.parseColor(if (dark) "#101218" else "#F2F3F7")
-            val top = if (style.gradient) ColorUtils.blendARGB(base, BLUE, 0.35f) else base
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, base))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, sky(style))
         }
         root.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f))
-        bar = LinearLayout(this).apply { setBackgroundColor(CARD) }
-        fun tab(t: String, action: () -> Unit) = bar.addView(
-            text(t, 14f, BLUE, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(18), 0, dp(18)); setOnClickListener { action() } },
-            LinearLayout.LayoutParams(0, -2, 1f))
-        tab("◎ Metas") { goals() }
-        tab("▥ Escanear") {
+        bar = LinearLayout(this).apply { background = rounded(CARD, 34); elevation = dp(10).toFloat() }
+        fun quick() {
             meal = when (LocalTime.now().hour) { in 5..10 -> "Desayuno"; in 11..15 -> "Almuerzo"; in 19..23 -> "Cena"; else -> "Snacks" }
-            startScan()
         }
+        fun tab(t: String, action: () -> Unit) = bar.addView(
+            centered(t, 16f, BLUE, true).apply { setPadding(0, dp(18), 0, dp(18)); setOnClickListener { action() } },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        tab("▥  Escanear") { quick(); startScan() }
+        tab("✎  Manual") { quick(); edit(Food("", List(6) { null })) }
         footer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(CARD); visibility = View.GONE
             setPadding(dp(16), dp(8), dp(16), dp(12))
         }
         root.addView(footer)
-        root.addView(bar)
+        root.addView(bar, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(36), dp(6), dp(36), dp(14)) })
         setContentView(root)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (screen == "home") finish() else back() }
         })
         render()
-        when (state?.getString("screen")) {
+        if (!prefs.getBoolean("introDone", false)) intro(prefs.getInt("introStep", 0))
+        else when (state?.getString("screen")) {
+            "goals" -> goalsScreen()
             "settings" -> settings()
             "appearance" -> appearance()
             "themes" -> themes()
@@ -137,7 +148,7 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(out)
     }
 
-    private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
+    private fun toast(t: String) = Toast.makeText(this, tr(t), Toast.LENGTH_LONG).show()
     private fun num(s: String) = s.trim().replace(',', '.').toDoubleOrNull()
     private fun log() = JSONArray(prefs.getString(day.toString(), "[]"))
     private fun save(a: JSONArray) = prefs.edit().putString(day.toString(), a.toString()).apply()
@@ -146,7 +157,7 @@ class MainActivity : ComponentActivity() {
     private fun fmt(v: Double) = "%.0f".format(v)
 
     private fun text(t: String, size: Float = 15f, color: Int = INK, bold: Boolean = false) = TextView(this).apply {
-        text = t; textSize = size; setTextColor(color); setPadding(0, dp(4), 0, dp(4))
+        text = tr(t); textSize = size; setTextColor(color); setPadding(0, dp(4), 0, dp(4))
         if (bold) typeface = Typeface.DEFAULT_BOLD
     }
 
@@ -185,22 +196,18 @@ class MainActivity : ComponentActivity() {
             paint.color = INK; paint.textSize = dp(24).toFloat(); paint.isFakeBoldText = true
             c.drawText(center, x, y + dp(4), paint)
             paint.color = Color.GRAY; paint.textSize = dp(11).toFloat(); paint.isFakeBoldText = false
-            c.drawText(if (goal("kcal") == null) "consumidas" else "restantes", x, y + dp(22), paint)
+            c.drawText(tr(if (goal("kcal") == null) "consumidas" else "restantes"), x, y + dp(22), paint)
         }
     }
 
     private fun startScan() = scan.launch(ScanOptions().setPrompt("Apunta al código").setBeepEnabled(false).setOrientationLocked(false))
-
-    private fun goals() = form("Mis metas diarias", NAMES, KEYS.map { prefs.getString("goal_$it", "")!! }) { v ->
-        val e = prefs.edit(); KEYS.forEachIndexed { i, k -> e.putString("goal_$k", v[i]) }; e.apply(); render()
-    }
 
     private fun header() {
         val today = LocalDate.now()
         val title = when (day) {
             today -> "Hoy"
             today.minusDays(1) -> "Ayer"
-            else -> day.format(DateTimeFormatter.ofPattern("d 'de' MMMM", Locale("es")))
+            else -> day.format(DateTimeFormatter.ofPattern(if (english) "MMMM d" else "d 'de' MMMM", locale))
         }
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         row.addView(text(title, 26f, INK, true), LinearLayout.LayoutParams(0, -2, 1f))
@@ -218,19 +225,19 @@ class MainActivity : ComponentActivity() {
         val row = LinearLayout(this)
         var todayCell: View? = null
         val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
-        for (n in first..today.toEpochDay() + 30) {
+        for (n in first..today.toEpochDay() + 3) {
             val d = LocalDate.ofEpochDay(n)
             val active = d == day
             val future = d.isAfter(today)
             val mark = if (prefs.getString(d.toString(), "[]") != "[]") "•" else " "
-            val week = d.format(DateTimeFormatter.ofPattern("EEE", Locale("es")))
+            val week = d.format(DateTimeFormatter.ofPattern("EEE", locale))
             val cell = text("$week\n${d.dayOfMonth}\n$mark", 13f, if (active) Color.WHITE else if (future) Color.GRAY else INK, active).apply {
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply { setColor(if (active) BLUE else CARD); cornerRadius = dp(12).toFloat() }
                 if (future) alpha = 0.45f
                 else setOnClickListener { calendarX = scroll.scrollX; day = d; followToday = d == LocalDate.now(); render() }
             }
-            row.addView(cell, LinearLayout.LayoutParams(dp(48), -2).apply { marginEnd = dp(6) })
+            row.addView(cell, LinearLayout.LayoutParams((resources.displayMetrics.widthPixels - dp(28)) / 7 - dp(4), -2).apply { setMargins(dp(2), 0, dp(2), 0) })
             if (d == today) todayCell = cell
         }
         list.addView(scroll, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
@@ -251,13 +258,14 @@ class MainActivity : ComponentActivity() {
         footer.visibility = View.GONE
         bar.visibility = View.GONE
         (list.parent as ScrollView).scrollTo(0, 0)
-        list.addView(text("←  $title", 22f, INK, true).apply { setPadding(0, dp(4), 0, dp(16)); setOnClickListener { back() } })
+        list.addView(text("←  " + tr(title), 22f, INK, true).apply { setPadding(0, dp(4), 0, dp(16)); setOnClickListener { back() } })
     }
 
     private fun back() {
         when (screen) {
             "edit" -> addScreen(meal)
-            "appearance", "themes", "usda" -> settings()
+            "appearance", "themes", "usda", "goals" -> settings()
+            "intro" -> { val n = prefs.getInt("introStep", 0); if (n == 0) finish() else intro(n - 1, false) }
             else -> render()
         }
     }
@@ -267,7 +275,7 @@ class MainActivity : ComponentActivity() {
     })
 
     private fun LinearLayout.input(hint: String, value: String = "", numeric: Boolean = false) = EditText(context).apply {
-        this.hint = hint
+        this.hint = tr(hint)
         setText(value)
         setSingleLine()
         if (numeric) {
@@ -276,26 +284,121 @@ class MainActivity : ComponentActivity() {
         }
     }.also { addView(it) }
 
+    private val english get() = prefs.getString("lang", "es") == "en"
+    private fun tr(t: String) = if (english) EN[t] ?: t else t
+    private val locale get() = Locale(if (english) "en" else "es")
+
+    private fun sky(t: Style): IntArray {
+        val base = Color.parseColor(if (dark) "#101218" else "#F2F3F7")
+        if (t.sky.isEmpty()) return intArrayOf(base, base)
+        return (t.sky.map { ColorUtils.blendARGB(base, Color.parseColor(it), if (dark) 0.5f else 0.38f) } + base).toIntArray()
+    }
+
+    private fun goalFields(box: LinearLayout): () -> Unit {
+        val fields = NAMES.mapIndexed { i, n ->
+            box.addView(text(n, 13f, Color.GRAY))
+            box.input("Sin dato", prefs.getString("goal_${KEYS[i]}", "")!!, true)
+        }
+        return {
+            val e = prefs.edit(); KEYS.forEachIndexed { i, k -> e.putString("goal_$k", fields[i].text.toString()) }; e.apply()
+        }
+    }
+
+    private fun goalsScreen() {
+        open("goals", "Mis metas")
+        card().apply {
+            val store = goalFields(this)
+            action("GUARDAR METAS") { store(); toast("Metas guardadas") }
+        }
+    }
+
+    private fun options(title: String, names: List<String>, current: Int, pick: (Int) -> Unit) = card().apply {
+        addView(text(title, 18f, INK, true))
+        val row = LinearLayout(context)
+        names.forEachIndexed { i, n ->
+            val chip = centered(n, 15f, if (i == current) Color.WHITE else INK, true).apply {
+                setPadding(0, dp(12), 0, dp(12)); background = rounded(if (i == current) BLUE else TRACK, 24)
+                setOnClickListener { pick(i); recreate() }
+            }
+            row.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(8), dp(4), dp(4)) })
+        }
+        addView(row)
+    }
+
+    private fun appearanceOptions() = options("Apariencia", listOf("Clara", "Oscura"), if (dark) 1 else 0) { prefs.edit().putBoolean("dark", it == 1).apply() }
+    private fun languageOptions() = options("Idioma", listOf("Español", "English"), if (english) 1 else 0) { prefs.edit().putString("lang", if (it == 1) "en" else "es").apply() }
+
+    private fun themeStrip() = card().apply {
+        addView(text("Temas", 18f, INK, true))
+        val row = LinearLayout(context)
+        STYLES.forEachIndexed { i, t ->
+            val dot = centered(if (t == style) "✓" else "", 20f, Color.WHITE, true).apply {
+                val colors = if (t.sky.isEmpty()) listOf(t.accent, t.accent) else t.sky
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors.map { Color.parseColor(it) }.toIntArray()).apply {
+                    shape = GradientDrawable.OVAL
+                    if (t == style) setStroke(dp(3), INK)
+                }
+                contentDescription = t.name
+                setOnClickListener { prefs.edit().putInt("style", i).apply(); recreate() }
+            }
+            row.addView(dot, LinearLayout.LayoutParams(dp(52), dp(52)).apply { setMargins(dp(4), dp(8), dp(4), dp(4)) })
+        }
+        addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+    }
+
+    /** Bienvenida de 3 páginas que se muestra la primera vez. */
+    private fun intro(step: Int, forward: Boolean = true) {
+        screen = "intro"
+        prefs.edit().putInt("introStep", step).apply()
+        list.removeAllViews(); footer.removeAllViews()
+        bar.visibility = View.GONE; footer.visibility = View.VISIBLE
+        (list.parent as ScrollView).scrollTo(0, 0)
+        var store: () -> Unit = {}
+        list.addView(centered(listOf("🥑", "🎯", "🔑")[step], 64f))
+        list.addView(centered(listOf("Bienvenido a KcalRatio", "Tus metas", "Clave USDA")[step], 28f, INK, true))
+        list.addView(centered(listOf("Tu registro de comidas, libre y en tu teléfono.", "Opcional. Puedes cambiarlas después.", "Opcional. Solo para buscar en USDA.")[step], 15f, Color.GRAY).apply { setPadding(0, 0, 0, dp(20)) })
+        when (step) {
+            0 -> { appearanceOptions(); themeStrip(); languageOptions() }
+            1 -> card().apply { store = goalFields(this) }
+            else -> card().apply {
+                addView(text("Clave gratis de api.data.gov", 13f, Color.GRAY))
+                val key = input("Pega tu clave", prefs.getString("key", "")!!)
+                store = { prefs.edit().putString("key", key.text.toString().trim()).apply() }
+            }
+        }
+        for (i in 0 until list.childCount) list.getChildAt(i).apply {
+            alpha = 0f
+            translationX = if (forward) dp(60).toFloat() else -dp(60).toFloat()
+            animate().alpha(1f).translationX(0f).setStartDelay(i * 70L).setDuration(380).setInterpolator(DecelerateInterpolator()).start()
+        }
+        fun next() {
+            if (step < 2) intro(step + 1) else { prefs.edit().putBoolean("introDone", true).apply(); render() }
+        }
+        footer.addView(centered((0..2).joinToString("  ") { if (it == step) "●" else "○" }, 12f, BLUE))
+        footer.addView(centered(if (step == 2) "Empezar" else "Continuar", 17f, Color.WHITE, true).apply {
+            setPadding(0, dp(15), 0, dp(15)); background = rounded(BLUE, 28); setOnClickListener { store(); next() }
+        })
+        if (step > 0) footer.addView(centered("Omitir", 15f, Color.GRAY).apply { setPadding(0, dp(12), 0, dp(4)); setOnClickListener { next() } })
+    }
+
     private fun settings() {
         open("settings", "Ajustes")
+        entry("Mis metas", "") { goalsScreen() }
         entry("Apariencia", if (dark) "Oscura" else "Clara") { appearance() }
         entry("Temas", style.name) { themes() }
         entry("Clave USDA", if (prefs.getString("key", "").isNullOrBlank()) "Sin configurar" else "Guardada") { usdaScreen() }
     }
 
     private fun entry(title: String, detail: String, go: () -> Unit) = card().apply {
-        addView(text("$title   ›", 18f, INK, true))
+        addView(text(tr(title) + "   ›", 18f, INK, true))
         addView(text(detail, 13f, Color.GRAY))
         setOnClickListener { go() }
     }
 
     private fun appearance() {
         open("appearance", "Apariencia")
-        card().apply {
-            listOf("Clara", "Oscura").forEachIndexed { i, n ->
-                action((if (dark == (i == 1)) "●  " else "○  ") + n) { prefs.edit().putBoolean("dark", i == 1).apply(); recreate() }
-            }
-        }
+        appearanceOptions()
+        languageOptions()
     }
 
     private fun themes() {
@@ -307,17 +410,16 @@ class MainActivity : ComponentActivity() {
     private fun preview(index: Int, t: Style) {
         val accent = Color.parseColor(t.accent)
         val base = Color.parseColor(if (dark) "#101218" else "#F2F3F7")
-        val top = if (t.gradient) ColorUtils.blendARGB(base, accent, 0.35f) else base
-        val box = LinearLayout(this).apply {
+                val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(10), dp(14), dp(14))
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, base)).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, sky(t)).apply {
                 cornerRadius = dp(16).toFloat()
                 setStroke(dp(if (t == style) 3 else 1), if (t == style) accent else TRACK)
             }
             setOnClickListener { prefs.edit().putInt("style", index).apply(); recreate() }
         }
-        box.addView(text((if (t == style) "✓  " else "") + t.name, 16f, INK, true))
+        box.addView(text((if (t == style) "✓  " else "") + tr(t.name), 16f, INK, true))
         val mini = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(10))
@@ -347,7 +449,7 @@ class MainActivity : ComponentActivity() {
 
     private fun addScreen(target: String) {
         meal = target
-        open("add", "Agregar a $target")
+        open("add", tr(target))
         card().apply {
             action("▥  Escanear código de barras") { startScan() }
             action("◉  Fotografiar etiqueta") { permission.launch(Manifest.permission.CAMERA) }
@@ -455,7 +557,7 @@ class MainActivity : ComponentActivity() {
             val q = num(amount.text.toString()) ?: 0.0
             val v = List(KEYS.size) { per100(it)?.times(q / 100) }
             fun show(i: Int) = v[i]?.let { if (i == 0) fmt(it) else "%.1f g".format(it) } ?: "—"
-            caption.text = "Datos por ${amount.text} $unit"
+            caption.text = (if (english) "Per " else "Datos por ") + "${amount.text} $unit"
             listOf(0, 3, 4, 5).forEachIndexed { t, i -> tiles[t].text = show(i) }
             val energy = listOf((v[3] ?: 0.0) * 4, (v[4] ?: 0.0) * 4, (v[5] ?: 0.0) * 9)
             val total = energy.sum()
@@ -463,8 +565,8 @@ class MainActivity : ComponentActivity() {
             segments.forEachIndexed { i, seg ->
                 seg.layoutParams = LinearLayout.LayoutParams(0, -1, energy[i].toFloat()).apply { marginEnd = dp(2) }
             }
-            legend.text = "Proteínas ${percent[0]}%  ·  Carbs ${percent[1]}%  ·  Grasas ${percent[2]}%"
-            details!!.text = NAMES.indices.joinToString("\n") { "${NAMES[it]}: ${show(it).removeSuffix(" g")}" }
+            legend.text = "${tr("proteínas")} ${percent[0]}%  ·  carbs ${percent[1]}%  ·  ${tr("grasas")} ${percent[2]}%"
+            details!!.text = NAMES.indices.joinToString("\n") { "${tr(NAMES[it])}: ${show(it).removeSuffix(" g")}" }
         }
 
         val units = text("g  ⇄", 16f, BLUE, true).apply { gravity = Gravity.CENTER; setPadding(dp(20), dp(12), dp(20), dp(12)) }
@@ -474,12 +576,12 @@ class MainActivity : ComponentActivity() {
 
         val meals = LinearLayout(this).apply { visibility = View.GONE }
         val addRow = LinearLayout(this)
-        val add = centered("Agregar a $meal", 17f, Color.WHITE, true).apply { setPadding(0, dp(14), 0, dp(14)) }
+        val add = centered((if (english) "Add to " else "Agregar a ") + tr(meal), 17f, Color.WHITE, true).apply { setPadding(0, dp(14), 0, dp(14)) }
         val arrow = centered("⌄", 17f, Color.WHITE, true)
         MEALS.forEach { m ->
             meals.addView(centered(m, 13f, BLUE, true).apply {
                 setPadding(0, dp(12), 0, dp(12))
-                setOnClickListener { meal = m; add.text = "Agregar a $m"; meals.visibility = View.GONE }
+                setOnClickListener { meal = m; add.text = (if (english) "Add to " else "Agregar a ") + tr(m); meals.visibility = View.GONE }
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }
         arrow.setOnClickListener { meals.visibility = if (meals.visibility == View.GONE) View.VISIBLE else View.GONE }
@@ -522,14 +624,14 @@ class MainActivity : ComponentActivity() {
             val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
             row.addView(ring(if (g == null) 0f else (totals[0] / g).toFloat(), fmt(if (g == null) totals[0] else g - totals[0])),
                 LinearLayout.LayoutParams(dp(140), dp(140)))
-            row.addView(text("Meta\n${g?.let(::fmt) ?: "sin definir"}\n\nConsumidas\n${fmt(totals[0])}").apply { setPadding(dp(24), 0, 0, 0) })
+            row.addView(text("${if (english) "Goal" else "Meta"}\n${g?.let(::fmt) ?: "—"}\n\n${if (english) "Eaten" else "Consumidas"}\n${fmt(totals[0])}").apply { setPadding(dp(24), 0, 0, 0) })
             addView(row)
         }
         card().apply {
             addView(text("Nutrientes", 18f, INK, true))
             for (i in 1 until KEYS.size) {
                 val g = goal(KEYS[i])
-                addView(text("${NAMES[i]}: ${"%.1f".format(totals[i])}" + (g?.let { " / ${fmt(it)}" } ?: ""), 14f))
+                addView(text("${tr(NAMES[i])}: ${"%.1f".format(totals[i])}" + (g?.let { " / ${fmt(it)}" } ?: ""), 14f))
                 if (g != null) addView(ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
                     max = 1000; progress = (totals[i] / g * 1000).toInt()
                     progressTintList = ColorStateList.valueOf(BLUE)
@@ -538,14 +640,14 @@ class MainActivity : ComponentActivity() {
         }
         for (m in MEALS) card().apply {
             val mine = all.indices.filter { all[it].optString("meal", "Snacks") == m }
-            addView(text("$m   ·   ${fmt(mine.sumOf { all[it].optDouble("kcal", 0.0) })} kcal", 17f, INK, true))
+            addView(text("${tr(m)}   ·   ${fmt(mine.sumOf { all[it].optDouble("kcal", 0.0) })} kcal", 17f, INK, true))
             for (i in mine) {
                 val o = all[i]
                 addView(text("${o.getString("name")}\n${o.getDouble("grams")} ${o.optString("unit", "g")}  ·  ${fmt(o.optDouble("kcal", 0.0))} kcal", 14f).apply {
                     setOnClickListener {
-                        AlertDialog.Builder(context).setMessage("¿Borrar ${o.getString("name")}?")
-                            .setPositiveButton("Borrar") { _, _ -> items.remove(i); save(items); render() }
-                            .setNegativeButton("Cancelar", null).show()
+                        AlertDialog.Builder(context).setMessage((if (english) "Delete " else "¿Borrar ") + o.getString("name") + "?")
+                            .setPositiveButton(if (english) "Delete" else "Borrar") { _, _ -> items.remove(i); save(items); render() }
+                            .setNegativeButton(android.R.string.cancel, null).show()
                     }
                 })
             }
@@ -554,22 +656,6 @@ class MainActivity : ComponentActivity() {
             })
         }
         list.addView(text("Datos: Open Food Facts (ODbL) y USDA FoodData Central", 11f, Color.GRAY))
-    }
-
-    private fun form(title: String, hints: List<String>, initial: List<String>, numeric: Boolean = true, done: (List<String>) -> Unit) {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 16, 48, 16) }
-        val fields = hints.mapIndexed { i, h ->
-            box.addView(TextView(this).apply { text = h })
-            EditText(this).apply {
-                setText(initial[i])
-                inputType = if (numeric) InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL else InputType.TYPE_CLASS_TEXT
-                if (numeric) keyListener = android.text.method.DigitsKeyListener.getInstance("0123456789.,")
-                box.addView(this)
-            }
-        }
-        AlertDialog.Builder(this).setTitle(title).setView(ScrollView(this).apply { addView(box) })
-            .setPositiveButton("Guardar") { _, _ -> done(fields.map { it.text.toString() }) }
-            .setNegativeButton("Cancelar", null).show()
     }
 
     private fun <T> background(work: () -> T, done: (T) -> Unit) {
