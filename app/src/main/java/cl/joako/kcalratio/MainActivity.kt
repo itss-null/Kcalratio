@@ -2,6 +2,8 @@ package cl.joako.kcalratio
 
 import android.Manifest
 import android.app.AlertDialog
+import android.content.pm.ActivityInfo
+import androidx.activity.OnBackPressedCallback
 import java.util.Locale
 import java.time.format.DateTimeFormatter
 import androidx.core.graphics.ColorUtils
@@ -63,6 +65,8 @@ class MainActivity : ComponentActivity() {
     private val prefs by lazy { getSharedPreferences("data", MODE_PRIVATE) }
     private lateinit var list: LinearLayout
     private var meal = "Snacks"
+    private var screen = "home"
+    private lateinit var bar: LinearLayout
     private var day: LocalDate = LocalDate.now()
     private var followToday = true
     private val dark get() = prefs.getBoolean("dark", false)
@@ -92,7 +96,7 @@ class MainActivity : ComponentActivity() {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, base))
         }
         root.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f))
-        val bar = LinearLayout(this).apply { setBackgroundColor(CARD) }
+        bar = LinearLayout(this).apply { setBackgroundColor(CARD) }
         fun tab(t: String, action: () -> Unit) = bar.addView(
             text(t, 14f, BLUE, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(18), 0, dp(18)); setOnClickListener { action() } },
             LinearLayout.LayoutParams(0, -2, 1f))
@@ -103,11 +107,17 @@ class MainActivity : ComponentActivity() {
         }
         root.addView(bar)
         setContentView(root)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { if (screen == "home") finish() else back() }
+        })
         render()
+        if (state?.getString("screen") == "settings") settings()
     }
 
     override fun onSaveInstanceState(out: Bundle) {
         out.putString("meal", meal)
+        out.putString("screen", screen)
         out.putString("day", day.toString())
         out.putBoolean("follow", followToday)
         super.onSaveInstanceState(out)
@@ -165,28 +175,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun addMenu(target: String) {
-        meal = target
-        val options = arrayOf("Escanear código de barras", "Fotografiar etiqueta", "Buscar en Open Food Facts", "Buscar en USDA (en inglés)", "Ingresar a mano")
-        AlertDialog.Builder(this).setTitle("Agregar a $target").setItems(options) { _, i ->
-            when (i) {
-                0 -> startScan()
-                1 -> permission.launch(Manifest.permission.CAMERA)
-                2 -> search(false)
-                3 -> search(true)
-                else -> edit(Food("", List(6) { null }))
-            }
-        }.show()
-    }
-
     private fun startScan() = scan.launch(ScanOptions().setPrompt("Apunta al código").setBeepEnabled(false).setOrientationLocked(false))
 
     private fun goals() = form("Mis metas diarias", NAMES, KEYS.map { prefs.getString("goal_$it", "")!! }) { v ->
         val e = prefs.edit(); KEYS.forEachIndexed { i, k -> e.putString("goal_$k", v[i]) }; e.apply(); render()
-    }
-
-    private fun usdaKey() = form("Clave gratis de api.data.gov", listOf("Clave"), listOf(prefs.getString("key", "")!!), false) {
-        prefs.edit().putString("key", it[0].trim()).apply()
     }
 
     private fun header() {
@@ -229,29 +221,122 @@ class MainActivity : ComponentActivity() {
         scroll.post { selected?.let { scroll.scrollTo(it.left - (scroll.width - it.width) / 2, 0) } }
     }
 
-    private fun settings() {
-        val options = arrayOf("Apariencia: ${if (dark) "oscura" else "clara"}", "Tema: ${style.name}", "Clave USDA")
-        AlertDialog.Builder(this).setTitle("Ajustes").setItems(options) { _, i ->
-            when (i) {
-                0 -> choose("Apariencia", arrayOf("Clara", "Oscura"), if (dark) 1 else 0) { prefs.edit().putBoolean("dark", it == 1).apply() }
-                1 -> choose("Tema", STYLES.map { it.name }.toTypedArray(), STYLES.indexOf(style)) { prefs.edit().putInt("style", it).apply() }
-                else -> usdaKey()
-            }
-        }.setNegativeButton("Cerrar", null).show()
-    }
-
-    private fun choose(title: String, options: Array<String>, current: Int, done: (Int) -> Unit) {
-        AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(options, current) { dialog, i ->
-            done(i); dialog.dismiss(); recreate()
-        }.show()
-    }
-
     override fun onResume() {
         super.onResume()
-        if (followToday && day != LocalDate.now()) { day = LocalDate.now(); render() }
+        if (screen == "home" && followToday && day != LocalDate.now()) { day = LocalDate.now(); render() }
+    }
+
+    private fun open(name: String, title: String) {
+        screen = name
+        list.removeAllViews()
+        bar.visibility = View.GONE
+        (list.parent as ScrollView).scrollTo(0, 0)
+        list.addView(text("←  $title", 22f, INK, true).apply { setPadding(0, dp(4), 0, dp(16)); setOnClickListener { back() } })
+    }
+
+    private fun back() {
+        if (screen == "edit") addScreen(meal) else render()
+    }
+
+    private fun LinearLayout.action(t: String, run: () -> Unit) = addView(text(t, 16f, BLUE, true).apply {
+        setPadding(0, dp(14), 0, dp(14)); setOnClickListener { run() }
+    })
+
+    private fun LinearLayout.input(hint: String, value: String = "", numeric: Boolean = false) = EditText(context).apply {
+        this.hint = hint
+        setText(value)
+        setSingleLine()
+        if (numeric) {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            keyListener = android.text.method.DigitsKeyListener.getInstance("0123456789.,")
+        }
+    }.also { addView(it) }
+
+    private fun settings() {
+        open("settings", "Ajustes")
+        card().apply {
+            addView(text("Apariencia", 18f, INK, true))
+            listOf("Clara", "Oscura").forEachIndexed { i, n ->
+                action((if (dark == (i == 1)) "●  " else "○  ") + n) { prefs.edit().putBoolean("dark", i == 1).apply(); recreate() }
+            }
+        }
+        card().apply {
+            addView(text("Temas", 18f, INK, true))
+            STYLES.forEachIndexed { i, t ->
+                action((if (t == style) "●  " else "○  ") + t.name) { prefs.edit().putInt("style", i).apply(); recreate() }
+            }
+        }
+        card().apply {
+            addView(text("Clave USDA", 18f, INK, true))
+            addView(text("Clave gratis de api.data.gov", 13f, Color.GRAY))
+            val key = input("Pega tu clave", prefs.getString("key", "")!!)
+            action("GUARDAR CLAVE") { prefs.edit().putString("key", key.text.toString().trim()).apply(); toast("Clave guardada") }
+        }
+    }
+
+    private fun addScreen(target: String) {
+        meal = target
+        open("add", "Agregar a $target")
+        card().apply {
+            action("▥  Escanear código de barras") { startScan() }
+            action("◉  Fotografiar etiqueta") { permission.launch(Manifest.permission.CAMERA) }
+            action("✎  Ingresar a mano") { edit(Food("", List(6) { null })) }
+        }
+        var query: EditText? = null
+        var results: LinearLayout? = null
+        card().apply {
+            query = input("Buscar alimento")
+            action("Buscar en Open Food Facts") { search(false, query!!.text.toString(), results!!) }
+            action("Buscar en USDA (en inglés)") { search(true, query!!.text.toString(), results!!) }
+        }
+        results = card()
+        results!!.addView(text("Los resultados aparecerán aquí", 13f, Color.GRAY))
+    }
+
+    private fun search(usda: Boolean, query: String, results: LinearLayout) {
+        val key = prefs.getString("key", "")!!
+        if (query.isBlank()) return toast("Escribe un alimento")
+        if (usda && key.isBlank()) return toast("Guarda tu clave USDA en Ajustes")
+        val q = URLEncoder.encode(query.trim(), "UTF-8")
+        background({
+            val a = if (usda) get("https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${URLEncoder.encode(key, "UTF-8")}&query=$q&pageSize=20&dataType=Foundation,SR%20Legacy").getJSONArray("foods")
+            else get("https://world.openfoodfacts.org/cgi/search.pl?search_terms=$q&search_simple=1&action=process&json=1&page_size=20").getJSONArray("products")
+            (0 until a.length()).map { a.getJSONObject(it) }.map { if (usda) usdaFood(it) else offFood(it) }.filter { it.name.isNotBlank() }
+        }) { foods ->
+            if (results.isAttachedToWindow) {
+                results.removeAllViews()
+                if (foods.isEmpty()) results.addView(text("Sin resultados", 14f))
+                foods.forEach { f -> results.action(f.name) { edit(f) } }
+            }
+        }
+    }
+
+    /** Todo alimento pasa por aquí para que la persona revise los valores. */
+    private fun edit(f: Food) {
+        open("edit", "Revisar alimento")
+        card().apply {
+            val name = input("Nombre", f.name)
+            addView(text("Cantidad consumida (g o ml)", 14f))
+            val grams = input("Cantidad", numeric = true)
+            val values = NAMES.mapIndexed { i, n ->
+                addView(text("$n por 100 g", 14f))
+                input("Sin dato", f.values[i]?.toString() ?: "", true)
+            }
+            action("GUARDAR EN ${meal.uppercase()}") {
+                val g = num(grams.text.toString())
+                if (g == null) toast("Falta la cantidad")
+                else {
+                    val o = JSONObject().put("name", name.text.toString().ifBlank { "Alimento" }).put("grams", g).put("meal", meal)
+                    KEYS.forEachIndexed { i, k -> o.put(k, (num(values[i].text.toString()) ?: 0.0) * g / 100) }
+                    save(log().put(o)); render()
+                }
+            }
+        }
     }
 
     private fun render() {
+        screen = "home"
+        bar.visibility = View.VISIBLE
         list.removeAllViews()
         val items = log()
         val all = (0 until items.length()).map { items.getJSONObject(it) }
@@ -293,7 +378,7 @@ class MainActivity : ComponentActivity() {
                 })
             }
             addView(text("＋ AGREGAR ALIMENTO", 14f, BLUE, true).apply {
-                setPadding(0, dp(12), 0, dp(4)); setOnClickListener { addMenu(m) }
+                setPadding(0, dp(12), 0, dp(4)); setOnClickListener { addScreen(m) }
             })
         }
         list.addView(text("Datos: Open Food Facts (ODbL) y USDA FoodData Central", 11f, Color.GRAY))
@@ -313,21 +398,6 @@ class MainActivity : ComponentActivity() {
         AlertDialog.Builder(this).setTitle(title).setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton("Guardar") { _, _ -> done(fields.map { it.text.toString() }) }
             .setNegativeButton("Cancelar", null).show()
-    }
-
-    /** Todo alimento pasa por aquí para que la persona revise los valores. */
-    private fun edit(f: Food) {
-        val name = EditText(this).apply { setText(f.name); hint = "Nombre" }
-        AlertDialog.Builder(this).setTitle("Alimento").setView(name).setPositiveButton("Siguiente") { _, _ ->
-            val hints = listOf("Cantidad consumida (g o ml)") + NAMES.map { "$it por 100 g" }
-            form("Revisa los valores", hints, listOf("") + f.values.map { it?.toString() ?: "" }) { v ->
-                val grams = num(v[0])
-                if (grams == null) { toast("Falta la cantidad; no se guardó"); return@form }
-                val o = JSONObject().put("name", name.text.toString().ifBlank { "Alimento" }).put("grams", grams).put("meal", meal)
-                KEYS.forEachIndexed { i, k -> o.put(k, (num(v[i + 1]) ?: 0.0) * grams / 100) }
-                save(log().put(o)); render()
-            }
-        }.setNegativeButton("Cancelar", null).show()
     }
 
     private fun <T> background(work: () -> T, done: (T) -> Unit) {
@@ -367,23 +437,6 @@ class MainActivity : ComponentActivity() {
         if (r.optInt("status") != 1) error("Producto no encontrado; fotografía la etiqueta")
         offFood(r.getJSONObject("product"))
     }, ::edit)
-
-    private fun search(usda: Boolean) {
-        val key = prefs.getString("key", "")!!
-        if (usda && key.isBlank()) return toast("Primero guarda tu clave USDA")
-        form("Buscar alimento", listOf("Nombre"), listOf(""), false) { v ->
-            val q = URLEncoder.encode(v[0].trim(), "UTF-8")
-            background({
-                val a = if (usda) get("https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${URLEncoder.encode(key, "UTF-8")}&query=$q&pageSize=20&dataType=Foundation,SR%20Legacy").getJSONArray("foods")
-                else get("https://world.openfoodfacts.org/cgi/search.pl?search_terms=$q&search_simple=1&action=process&json=1&page_size=20").getJSONArray("products")
-                (0 until a.length()).map { a.getJSONObject(it) }.map { if (usda) usdaFood(it) else offFood(it) }.filter { it.name.isNotBlank() }
-            }) { foods ->
-                if (foods.isEmpty()) toast("Sin resultados")
-                else AlertDialog.Builder(this).setTitle("Resultados")
-                    .setItems(foods.map { it.name }.toTypedArray()) { _, i -> edit(foods[i]) }.show()
-            }
-        }
-    }
 
     private fun readLabel() = background({
         val dir = File(filesDir, "tess")
