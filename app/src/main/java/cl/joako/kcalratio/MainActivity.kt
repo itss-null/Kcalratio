@@ -23,6 +23,8 @@ import android.media.ExifInterface
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
+import android.text.TextWatcher
+import android.text.Editable
 import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,7 +61,7 @@ private val STYLES = listOf(
     Style("Océano (degradado)", "#0097A7", gradient = true),
     Style("Neón (brillo)", "#E0249A", gradient = true, glow = true))
 
-data class Food(val name: String, val values: List<Double?>)
+data class Food(val name: String, val values: List<Double?>, val editable: Boolean = true, val detail: String = "")
 
 class MainActivity : ComponentActivity() {
     private val prefs by lazy { getSharedPreferences("data", MODE_PRIVATE) }
@@ -68,6 +70,7 @@ class MainActivity : ComponentActivity() {
     private var screen = "home"
     private var calendarX: Int? = null
     private lateinit var bar: LinearLayout
+    private lateinit var footer: LinearLayout
     private var day: LocalDate = LocalDate.now()
     private var followToday = true
     private val dark get() = prefs.getBoolean("dark", false)
@@ -106,6 +109,11 @@ class MainActivity : ComponentActivity() {
             meal = when (LocalTime.now().hour) { in 5..10 -> "Desayuno"; in 11..15 -> "Almuerzo"; in 19..23 -> "Cena"; else -> "Snacks" }
             startScan()
         }
+        footer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(CARD); visibility = View.GONE
+            setPadding(dp(16), dp(8), dp(16), dp(12))
+        }
+        root.addView(footer)
         root.addView(bar)
         setContentView(root)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -239,6 +247,8 @@ class MainActivity : ComponentActivity() {
     private fun open(name: String, title: String) {
         screen = name
         list.removeAllViews()
+        footer.removeAllViews()
+        footer.visibility = View.GONE
         bar.visibility = View.GONE
         (list.parent as ScrollView).scrollTo(0, 0)
         list.addView(text("←  $title", 22f, INK, true).apply { setPadding(0, dp(4), 0, dp(16)); setOnClickListener { back() } })
@@ -367,36 +377,137 @@ class MainActivity : ComponentActivity() {
             if (results.isAttachedToWindow) {
                 results.removeAllViews()
                 if (foods.isEmpty()) results.addView(text("Sin resultados", 14f))
-                foods.forEach { f -> results.action(f.name) { edit(f) } }
+                foods.forEach { f -> results.action(if (f.detail.isBlank()) f.name else "${f.name}\n${f.detail}") { edit(f) } }
             }
         }
     }
 
-    /** Todo alimento pasa por aquí para que la persona revise los valores. */
+    private fun EditText.onChange(run: () -> Unit) = addTextChangedListener(object : TextWatcher {
+        override fun beforeTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
+        override fun onTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
+        override fun afterTextChanged(t: Editable?) = run()
+    })
+
+    private fun rounded(color: Int, radius: Int = 16) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+
+    private fun centered(t: String, size: Float, color: Int = INK, bold: Boolean = false) =
+        text(t, size, color, bold).apply { gravity = Gravity.CENTER }
+
+    /** Datos de bases externas: solo lectura. Alimentos propios (a mano o foto): editables. */
     private fun edit(f: Food) {
-        open("edit", "Revisar alimento")
+        open("edit", "Alimento")
+        var unit = "g"
+        var name: EditText? = null
         card().apply {
-            val name = input("Nombre", f.name)
-            addView(text("Cantidad consumida (g o ml)", 14f))
-            val grams = input("Cantidad", numeric = true)
-            val values = NAMES.mapIndexed { i, n ->
-                addView(text("$n por 100 g", 14f))
+            background = rounded(ColorUtils.blendARGB(CARD, BLUE, 0.2f))
+            addView(centered("🍽", 48f))
+            if (f.editable) name = input("Nombre del alimento", f.name)
+            else addView(centered(f.name.ifBlank { "Producto sin nombre" }, 22f, INK, true))
+            addView(centered(f.detail.ifBlank { if (f.editable) "Alimento propio" else "Sin categoría" }, 15f, Color.GRAY))
+        }
+        val caption = centered("", 14f, Color.GRAY).also { list.addView(it) }
+        val boxes = LinearLayout(this)
+        val tiles = listOf("kcal", "proteínas", "carbs", "grasas").map { label ->
+            val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(CARD); setPadding(0, dp(10), 0, dp(10)) }
+            val value = centered("", 18f, INK, true)
+            box.addView(value)
+            box.addView(centered(label, 12f, Color.GRAY))
+            boxes.addView(box, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(6), dp(3), dp(12)) })
+            value
+        }
+        list.addView(boxes)
+
+        val colors = listOf(BLUE, ColorUtils.blendARGB(BLUE, Color.WHITE, 0.35f), ColorUtils.blendARGB(BLUE, Color.WHITE, 0.65f))
+        val macroBar = LinearLayout(this)
+        val segments = colors.map { c -> View(this).apply { background = rounded(c, 4); macroBar.addView(this) } }
+        list.addView(macroBar, LinearLayout.LayoutParams(-1, dp(8)))
+        val legend = centered("", 13f).also { list.addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }) }
+
+        var details: TextView? = null
+        card().apply {
+            val title = text("Información nutricional   ⌄", 16f, INK, true)
+            addView(title)
+            details = text("", 15f).apply { visibility = View.GONE }.also { addView(it) }
+            setOnClickListener { details!!.visibility = if (details!!.visibility == View.GONE) View.VISIBLE else View.GONE }
+        }
+        var inputs = emptyList<EditText>()
+        if (f.editable) card().apply {
+            addView(text("Valores por 100 g/ml (editables)", 16f, INK, true))
+            inputs = NAMES.mapIndexed { i, n ->
+                addView(text(n, 13f, Color.GRAY))
                 input("Sin dato", f.values[i]?.toString() ?: "", true)
             }
-            action("GUARDAR EN ${meal.uppercase()}") {
-                val g = num(grams.text.toString())
-                if (g == null) toast("Falta la cantidad")
-                else {
-                    val o = JSONObject().put("name", name.text.toString().ifBlank { "Alimento" }).put("grams", g).put("meal", meal)
-                    KEYS.forEachIndexed { i, k -> o.put(k, (num(values[i].text.toString()) ?: 0.0) * g / 100) }
-                    save(log().put(o)); render()
-                }
+        } else list.addView(centered("Datos de la base externa; compáralos con el envase. — = sin dato", 12f, Color.GRAY))
+
+        fun per100(i: Int) = if (f.editable) num(inputs[i].text.toString()) else f.values[i]
+
+        footer.visibility = View.VISIBLE
+        val amountRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        amountRow.addView(text("Cantidad   ", 14f, Color.GRAY))
+        val amount = EditText(this).apply {
+            setText("100"); gravity = Gravity.CENTER; setSelectAllOnFocus(true)
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            keyListener = android.text.method.DigitsKeyListener.getInstance("0123456789.,")
+        }
+        amountRow.addView(amount, LinearLayout.LayoutParams(0, -2, 1f))
+
+        fun refresh() {
+            val q = num(amount.text.toString()) ?: 0.0
+            val v = List(KEYS.size) { per100(it)?.times(q / 100) }
+            fun show(i: Int) = v[i]?.let { if (i == 0) fmt(it) else "%.1f g".format(it) } ?: "—"
+            caption.text = "Datos por ${amount.text} $unit"
+            listOf(0, 3, 4, 5).forEachIndexed { t, i -> tiles[t].text = show(i) }
+            val energy = listOf((v[3] ?: 0.0) * 4, (v[4] ?: 0.0) * 4, (v[5] ?: 0.0) * 9)
+            val total = energy.sum()
+            val percent = energy.map { if (total > 0) (it / total * 100).toInt() else 0 }
+            segments.forEachIndexed { i, seg ->
+                seg.layoutParams = LinearLayout.LayoutParams(0, -1, energy[i].toFloat()).apply { marginEnd = dp(2) }
+            }
+            legend.text = "Proteínas ${percent[0]}%  ·  Carbs ${percent[1]}%  ·  Grasas ${percent[2]}%"
+            details!!.text = NAMES.indices.joinToString("\n") { "${NAMES[it]}: ${show(it).removeSuffix(" g")}" }
+        }
+
+        val units = text("g  ⇄", 16f, BLUE, true).apply { gravity = Gravity.CENTER; setPadding(dp(20), dp(12), dp(20), dp(12)) }
+        units.setOnClickListener { unit = if (unit == "g") "ml" else "g"; units.text = "$unit  ⇄"; refresh() }
+        amountRow.addView(units)
+        footer.addView(amountRow)
+
+        val meals = LinearLayout(this).apply { visibility = View.GONE }
+        val addRow = LinearLayout(this)
+        val add = centered("Agregar a $meal", 17f, Color.WHITE, true).apply { setPadding(0, dp(14), 0, dp(14)) }
+        val arrow = centered("⌄", 17f, Color.WHITE, true)
+        MEALS.forEach { m ->
+            meals.addView(centered(m, 13f, BLUE, true).apply {
+                setPadding(0, dp(12), 0, dp(12))
+                setOnClickListener { meal = m; add.text = "Agregar a $m"; meals.visibility = View.GONE }
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        arrow.setOnClickListener { meals.visibility = if (meals.visibility == View.GONE) View.VISIBLE else View.GONE }
+        addRow.background = rounded(BLUE, 28)
+        addRow.addView(add, LinearLayout.LayoutParams(0, -2, 1f))
+        addRow.addView(arrow, LinearLayout.LayoutParams(dp(64), -1))
+        footer.addView(meals)
+        footer.addView(addRow)
+
+        add.setOnClickListener {
+            val q = num(amount.text.toString())
+            if (q == null || q <= 0) toast("Falta la cantidad")
+            else if (!f.editable && per100(0) == null) toast("La base no tiene sus calorías; ingrésalo a mano")
+            else {
+                val label = (name?.text?.toString() ?: f.name).ifBlank { "Alimento" }
+                val o = JSONObject().put("name", label).put("grams", q).put("unit", unit).put("meal", meal)
+                KEYS.forEachIndexed { i, k -> o.put(k, (per100(i) ?: 0.0) * q / 100) }
+                save(log().put(o)); render()
             }
         }
+        amount.onChange { refresh() }
+        inputs.forEach { it.onChange { refresh() } }
+        refresh()
     }
 
     private fun render() {
         screen = "home"
+        footer.visibility = View.GONE
         bar.visibility = View.VISIBLE
         list.removeAllViews()
         val items = log()
@@ -430,7 +541,7 @@ class MainActivity : ComponentActivity() {
             addView(text("$m   ·   ${fmt(mine.sumOf { all[it].optDouble("kcal", 0.0) })} kcal", 17f, INK, true))
             for (i in mine) {
                 val o = all[i]
-                addView(text("${o.getString("name")}\n${o.getDouble("grams")} g  ·  ${fmt(o.optDouble("kcal", 0.0))} kcal", 14f).apply {
+                addView(text("${o.getString("name")}\n${o.getDouble("grams")} ${o.optString("unit", "g")}  ·  ${fmt(o.optDouble("kcal", 0.0))} kcal", 14f).apply {
                     setOnClickListener {
                         AlertDialog.Builder(context).setMessage("¿Borrar ${o.getString("name")}?")
                             .setPositiveButton("Borrar") { _, _ -> items.remove(i); save(items); render() }
@@ -482,19 +593,19 @@ class MainActivity : ComponentActivity() {
 
     private fun offFood(p: JSONObject): Food {
         val n = p.optJSONObject("nutriments") ?: JSONObject()
-        return Food(listOf(p.optString("product_name"), p.optString("brands")).filter { it.isNotBlank() }.joinToString(" - "),
-            OFF.map { k -> n.optDouble(k).takeUnless { it.isNaN() } })
+        val detail = listOf(p.optString("brands"), p.optString("categories").substringBefore(",")).filter { it.isNotBlank() }.joinToString(" · ")
+        return Food(p.optString("product_name"), OFF.map { k -> n.optDouble(k).takeUnless { it.isNaN() } }, false, detail)
     }
 
     private fun usdaFood(p: JSONObject): Food {
         val a = p.getJSONArray("foodNutrients")
         val n = (0 until a.length()).map { a.getJSONObject(it) }.filter { it.has("value") }
             .associate { it.optString("nutrientNumber") to it.getDouble("value") }
-        return Food(p.getString("description"), USDA.map { ids -> ids.firstNotNullOfOrNull { n[it] } })
+        return Food(p.getString("description"), USDA.map { ids -> ids.firstNotNullOfOrNull { n[it] } }, false, p.optString("foodCategory"))
     }
 
     private fun byBarcode(code: String) = background({
-        val r = get("https://world.openfoodfacts.org/api/v2/product/${URLEncoder.encode(code, "UTF-8")}.json?fields=product_name,brands,nutriments")
+        val r = get("https://world.openfoodfacts.org/api/v2/product/${URLEncoder.encode(code, "UTF-8")}.json?fields=product_name,brands,categories,nutriments")
         if (r.optInt("status") != 1) error("Producto no encontrado; fotografía la etiqueta")
         offFood(r.getJSONObject("product"))
     }, ::edit)
