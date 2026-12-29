@@ -112,7 +112,12 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() { if (screen == "home") finish() else back() }
         })
         render()
-        if (state?.getString("screen") == "settings") settings()
+        when (state?.getString("screen")) {
+            "settings" -> settings()
+            "appearance" -> appearance()
+            "themes" -> themes()
+            "usda" -> usdaScreen()
+        }
     }
 
     override fun onSaveInstanceState(out: Bundle) {
@@ -235,7 +240,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun back() {
-        if (screen == "edit") addScreen(meal) else render()
+        when (screen) {
+            "edit" -> addScreen(meal)
+            "appearance", "themes", "usda" -> settings()
+            else -> render()
+        }
     }
 
     private fun LinearLayout.action(t: String, run: () -> Unit) = addView(text(t, 16f, BLUE, true).apply {
@@ -254,20 +263,67 @@ class MainActivity : ComponentActivity() {
 
     private fun settings() {
         open("settings", "Ajustes")
+        entry("Apariencia", if (dark) "Oscura" else "Clara") { appearance() }
+        entry("Temas", style.name) { themes() }
+        entry("Clave USDA", if (prefs.getString("key", "").isNullOrBlank()) "Sin configurar" else "Guardada") { usdaScreen() }
+    }
+
+    private fun entry(title: String, detail: String, go: () -> Unit) = card().apply {
+        addView(text("$title   ›", 18f, INK, true))
+        addView(text(detail, 13f, Color.GRAY))
+        setOnClickListener { go() }
+    }
+
+    private fun appearance() {
+        open("appearance", "Apariencia")
         card().apply {
-            addView(text("Apariencia", 18f, INK, true))
             listOf("Clara", "Oscura").forEachIndexed { i, n ->
                 action((if (dark == (i == 1)) "●  " else "○  ") + n) { prefs.edit().putBoolean("dark", i == 1).apply(); recreate() }
             }
         }
-        card().apply {
-            addView(text("Temas", 18f, INK, true))
-            STYLES.forEachIndexed { i, t ->
-                action((if (t == style) "●  " else "○  ") + t.name) { prefs.edit().putInt("style", i).apply(); recreate() }
+    }
+
+    private fun themes() {
+        open("themes", "Temas")
+        STYLES.forEachIndexed { i, t -> preview(i, t) }
+    }
+
+    /** Miniatura con el fondo, la tarjeta, el brillo y el color de cada tema. */
+    private fun preview(index: Int, t: Style) {
+        val accent = Color.parseColor(t.accent)
+        val base = Color.parseColor(if (dark) "#101218" else "#F2F3F7")
+        val top = if (t.gradient) ColorUtils.blendARGB(base, accent, 0.35f) else base
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(10), dp(14), dp(14))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, base)).apply {
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(if (t == style) 3 else 1), if (t == style) accent else TRACK)
+            }
+            setOnClickListener { prefs.edit().putInt("style", index).apply(); recreate() }
+        }
+        box.addView(text((if (t == style) "✓  " else "") + t.name, 16f, INK, true))
+        val mini = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(10))
+            background = GradientDrawable().apply {
+                setColor(CARD); cornerRadius = dp(12).toFloat()
+                if (t.glow) setStroke(dp(2), accent)
             }
         }
+        mini.addView(text("Calorías", 13f, INK, true))
+        mini.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progress = 65
+            progressTintList = ColorStateList.valueOf(accent)
+        })
+        mini.addView(text("＋ AGREGAR ALIMENTO", 12f, accent, true))
+        box.addView(mini)
+        list.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+    }
+
+    private fun usdaScreen() {
+        open("usda", "Clave USDA")
         card().apply {
-            addView(text("Clave USDA", 18f, INK, true))
             addView(text("Clave gratis de api.data.gov", 13f, Color.GRAY))
             val key = input("Pega tu clave", prefs.getString("key", "")!!)
             action("GUARDAR CLAVE") { prefs.edit().putString("key", key.text.toString().trim()).apply(); toast("Clave guardada") }
