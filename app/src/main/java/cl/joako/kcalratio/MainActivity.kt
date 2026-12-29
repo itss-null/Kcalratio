@@ -72,7 +72,9 @@ private val STYLES = listOf(
     Style("Dorado", "#C98A00", listOf("#7A4A00", "#E0A100", "#FFE58A")),
     Style("Neón", "#E0249A", listOf("#12002F", "#E0249A", "#00E5FF"), glow = true))
 
-private val EN = mapOf("Colaboradores" to "Contributors", "Donación voluntaria" to "Voluntary donation", "Ir a Ko-fi" to "Go to Ko-fi",
+private val EN = mapOf("★  Mis alimentos" to "★  My foods", "Mis alimentos" to "My foods", "Aún no has creado alimentos" to "No foods yet", "Mantén presionado para borrar" to "Long press to delete",
+    "Mis datos" to "My data", "Agua" to "Water", "Nueva actualización" to "New update", "Actualizar" to "Update", "Buscar en USDA (alimentos generales)" to "Search USDA (generic foods)",
+    "Se recomienda configurarla para buscar alimentos generales." to "Recommended to search generic foods.", "Obtener clave gratis: api.data.gov/signup ↗" to "Get a free key: api.data.gov/signup ↗", "Colaboradores" to "Contributors", "Donación voluntaria" to "Voluntary donation", "Ir a Ko-fi" to "Go to Ko-fi",
     "Quienes donen se mostrarán como colaboradores en GitHub y en la página Colaboradores de la app. Escribe en el mensaje de Ko-fi el nombre con el que quieres aparecer." to "Donors will be listed as supporters on GitHub and in the app's Contributors page. Write the name you want shown in your Ko-fi message.",
     "Acepto aparecer como colaborador de la app (opcional)" to "I agree to be listed as a supporter of the app (optional)",
     "Si quieres aparecer como colaborador, marca la casilla y ESCRIBE TU NOMBRE O TU USUARIO DE GITHUB en el mensaje de Ko-fi. Sin eso no podemos agregarte. Es opcional: también puedes donar de forma anónima." to "To be listed as a supporter, tick the box and WRITE YOUR NAME OR GITHUB USERNAME in your Ko-fi message. Without it we can't add you. Optional: you can also donate anonymously.",
@@ -145,6 +147,7 @@ class MainActivity : ComponentActivity() {
         })
         Reminder.schedule(this)
         render()
+        if (state == null && prefs.getBoolean("introDone", false)) checkUpdate()
         if (!prefs.getBoolean("introDone", false)) intro(prefs.getInt("introStep", 0))
         else when (state?.getString("screen")) {
             "goals" -> goalsScreen()
@@ -220,7 +223,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun startScan() = scan.launch(ScanOptions().setPrompt("Apunta al código").setBeepEnabled(false).setOrientationLocked(false))
+    private fun startScan() = scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.PRODUCT_CODE_TYPES).setPrompt("Apunta al código (subir volumen = linterna)").setBeepEnabled(false).setOrientationLocked(false))
 
     private fun header() {
         val today = LocalDate.now()
@@ -306,7 +309,8 @@ class MainActivity : ComponentActivity() {
     private fun back() {
         goingBack = true
         when (screen) {
-            "edit" -> addScreen(meal)
+            "edit", "mine" -> addScreen(meal)
+            "progressEdit" -> progressScreen()
             "appearance", "themes", "usda", "goals", "progress", "contributors" -> settings()
             "intro" -> { val n = prefs.getInt("introStep", 0); if (n == 0) finish() else intro(n - 1, false) }
             else -> render()
@@ -393,19 +397,120 @@ class MainActivity : ComponentActivity() {
         return { prefs.edit().putInt("aim", chosen).putFloat("target", target!!.value).apply() }
     }
 
-    private fun progressScreen() {
-        open("progress", "Progreso")
+    private fun chart(box: LinearLayout) {
         val data = weights()
         val months = data.keys().asSequence().sorted().associateBy { it.take(7) }.values.toList().takeLast(6)
+        if (months.isEmpty()) box.addView(text("Sin registros todavía", 14f, Color.GRAY))
+        else box.addView(Chart(this, months.map { it.substring(5, 7) + "/" + it.substring(2, 4) to data.getDouble(it).toFloat() },
+            prefs.getFloat("target", 0f), BLUE, INK), LinearLayout.LayoutParams(-1, dp(180)))
+    }
+
+    private fun progressScreen() {
+        open("progress", "Progreso")
+        card().apply { addView(text("Peso por mes", 18f, INK, true)); chart(this) }
         card().apply {
-            addView(text("Peso por mes", 18f, INK, true))
-            if (months.isEmpty()) addView(text("Sin registros todavía", 14f, Color.GRAY))
-            else addView(Chart(this@MainActivity, months.map { it.substring(5, 7) + "/" + it.substring(2, 4) to data.getDouble(it).toFloat() },
-                prefs.getFloat("target", 0f), BLUE, INK), LinearLayout.LayoutParams(-1, dp(200)))
+            val head = LinearLayout(context)
+            head.addView(text("Mis datos", 18f, INK, true), LinearLayout.LayoutParams(0, -2, 1f))
+            head.addView(text("✏️", 22f).apply { setPadding(dp(16), 0, 0, 0); setOnClickListener { progressEdit() } })
+            addView(head)
+            fun value(k: String, unit: String) = if (prefs.contains(k)) "%.1f %s".format(prefs.getFloat(k, 0f), unit) else "—"
+            listOf("Tu altura" to value("height", "cm"), "Tu peso" to value("weight", "kg"), "Peso objetivo" to value("target", "kg"),
+                "Tu objetivo" to tr(listOf("Definir", "Mantener", "Volumen")[aim])).forEach { (k, v) -> addView(text("${tr(k)}: $v", 16f)) }
         }
+    }
+
+    private fun progressEdit() {
+        open("progressEdit", "Progreso")
         val body = bodyFields()
         val goalAim = aimFields()
         card().apply { action("GUARDAR PROGRESO") { goalAim(); body(); progressScreen() } }
+    }
+
+    private fun mine() = JSONArray(prefs.getString("myfoods", "[]"))
+
+    /** Solo en el teléfono. Un alimento con el mismo nombre se reemplaza. */
+    private fun saveMine(name: String, values: List<Double?>, serving: Double?) {
+        val old = mine()
+        val out = JSONArray()
+        for (i in 0 until old.length()) if (old.getJSONObject(i).getString("name") != name) out.put(old.getJSONObject(i))
+        val o = JSONObject().put("name", name).put("serving", serving ?: 0.0)
+        KEYS.forEachIndexed { i, k -> values[i]?.let { o.put(k, it) } }
+        prefs.edit().putString("myfoods", out.put(o).toString()).apply()
+    }
+
+    private fun mineScreen() {
+        open("mine", "Mis alimentos")
+        val foods = mine()
+        if (foods.length() == 0) list.addView(text("Aún no has creado alimentos", 14f, Color.GRAY))
+        for (i in 0 until foods.length()) {
+            val o = foods.getJSONObject(i)
+            card().apply {
+                addView(text(o.getString("name"), 17f, INK, true))
+                addView(text("Mantén presionado para borrar", 12f, Color.GRAY))
+                setOnClickListener {
+                    edit(Food(o.getString("name"), KEYS.map { k -> o.optDouble(k).takeUnless { it.isNaN() } }, true, "", o.optDouble("serving").takeIf { it > 0 }))
+                }
+                setOnLongClickListener {
+                    foods.remove(i); prefs.edit().putString("myfoods", foods.toString()).apply(); mineScreen(); true
+                }
+            }
+        }
+    }
+
+    private fun waterCard() = card().apply {
+        val key = "water_$day"
+        val count = prefs.getInt(key, 0)
+        addView(text("${tr("Agua")}: ${count * 200} / 2000 ml", 17f, INK, true))
+        for (line in 0..1) {
+            val row = LinearLayout(context)
+            for (i in line * 5 until line * 5 + 5) {
+                val glass = centered("💧", 22f).apply {
+                    setPadding(0, dp(12), 0, dp(12)); background = rounded(if (i < count) BLUE else TRACK, 12)
+                    alpha = if (i < count) 1f else 0.6f
+                    contentDescription = "200 ml"
+                    setOnClickListener { prefs.edit().putInt(key, if (count == i + 1) i else i + 1).apply(); render() }
+                }
+                row.addView(glass, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(6), dp(3), 0) })
+            }
+            addView(row)
+        }
+    }
+
+    private val words = ("arroz=rice,pollo=chicken,pechuga=breast,carne=beef,vacuno=beef,cerdo=pork,pavo=turkey,pescado=fish,atún=tuna,salmón=salmon,huevo=egg,huevos=egg," +
+        "leche=milk,queso=cheese,yogurt=yogurt,mantequilla=butter,pan=bread,avena=oats,fideos=pasta,tallarines=spaghetti,papa=potato,papas=potato,camote=sweet potato," +
+        "tomate=tomato,lechuga=lettuce,zanahoria=carrot,cebolla=onion,palta=avocado,brócoli=broccoli,espinaca=spinach,zapallo=squash,choclo=corn,pepino=cucumber," +
+        "manzana=apple,plátano=banana,naranja=orange,frutilla=strawberry,uva=grape,pera=pear,durazno=peach,sandía=watermelon,piña=pineapple,arándano=blueberry," +
+        "porotos=beans,lentejas=lentils,garbanzos=chickpeas,maní=peanut,nuez=walnut,almendra=almond,aceite=oil,azúcar=sugar,miel=honey,harina=flour," +
+        "cocido=cooked,crudo=raw,frito=fried,asado=roasted,entero=whole,descremada=skim,integral=whole wheat,blanco=white,molida=ground")
+        .split(",").associate { plain(it.substringBefore("=")) to it.substringAfter("=") }
+
+    private fun plain(t: String) = Normalizer.normalize(t.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}"), "")
+
+    private fun toEnglish(q: String) = plain(q).split(" ").filter { it !in listOf("de", "con", "sin", "la", "el") }.joinToString(" ") { words[it] ?: it }
+
+    private fun checkUpdate() = thread {
+        runCatching {
+            val r = get("https://api.github.com/repos/itss-null/Kcalratio/releases/latest")
+            val new = r.getString("tag_name").removePrefix("v")
+            fun number(v: String) = v.split(".").fold(0L) { total, part -> total * 1000 + (part.toLongOrNull() ?: 0L) }
+            if (number(new) > number(packageManager.getPackageInfo(packageName, 0).versionName ?: "0"))
+                runOnUiThread { if (!isFinishing && !isDestroyed) updateDialog(new, r) }
+        }
+    }
+
+    private fun updateDialog(version: String, r: JSONObject) {
+        val page = r.getString("html_url")
+        val apk = r.optJSONArray("assets")?.optJSONObject(0)?.optString("browser_download_url") ?: page
+        val body = r.optString("body").replace("\r", "")
+        val notes = body.substringAfter(if (english) "## en" else "## es", body).substringBefore("\n## ").trim()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(8), dp(24), 0)
+            addView(text("v$version ↗", 18f, BLUE, true).apply { setOnClickListener { openLink(page) } })
+            addView(text(notes))
+        }
+        AlertDialog.Builder(this).setTitle(tr("Nueva actualización")).setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton(tr("Actualizar")) { _, _ -> openLink(apk) }
+            .setNegativeButton(android.R.string.cancel, null).show()
     }
 
     /** Reparte las calorías restantes según el objetivo, a partir de calorías y proteína. */
@@ -489,6 +594,8 @@ class MainActivity : ComponentActivity() {
                 addView(text("Clave gratis de api.data.gov", 13f, Color.GRAY))
                 val key = input("Pega tu clave", prefs.getString("key", "")!!)
                 store = { prefs.edit().putString("key", key.text.toString().trim()).apply() }
+                addView(text("Se recomienda configurarla para buscar alimentos generales.", 14f, INK, true))
+                action("Obtener clave gratis: api.data.gov/signup ↗") { openLink("https://api.data.gov/signup") }
             }
         }
         for (i in 0 until list.childCount) list.getChildAt(i).apply {
@@ -508,8 +615,12 @@ class MainActivity : ComponentActivity() {
 
     private fun settings() {
         open("settings", "Ajustes")
+        card().apply {
+            addView(text(tr("Progreso") + "   ›", 18f, INK, true))
+            chart(this)
+            setOnClickListener { progressScreen() }
+        }
         entry("Mis metas", "") { goalsScreen() }
-        entry("Progreso", "") { progressScreen() }
         entry("Apariencia", if (dark) "Oscura" else "Clara") { appearance() }
         entry("Temas", style.name) { themes() }
         entry("Clave USDA", if (prefs.getString("key", "").isNullOrBlank()) "Sin configurar" else "Guardada") { usdaScreen() }
@@ -646,13 +757,14 @@ class MainActivity : ComponentActivity() {
             action("▥  Escanear código de barras") { startScan() }
             action("◉  Fotografiar etiqueta") { permission.launch(Manifest.permission.CAMERA) }
             action("✎  Ingresar a mano") { edit(Food("", List(6) { null })) }
+            action("★  Mis alimentos") { mineScreen() }
         }
         var query: EditText? = null
         var results: LinearLayout? = null
         card().apply {
             query = input("Buscar alimento")
             action("Buscar en Open Food Facts") { search(false, query!!.text.toString(), results!!) }
-            action("Buscar en USDA (en inglés)") { search(true, query!!.text.toString(), results!!) }
+            action("Buscar en USDA (alimentos generales)") { search(true, query!!.text.toString(), results!!) }
         }
         results = card()
         results!!.addView(text("Los resultados aparecerán aquí", 13f, Color.GRAY))
@@ -662,7 +774,7 @@ class MainActivity : ComponentActivity() {
         val key = prefs.getString("key", "")!!
         if (query.isBlank()) return toast("Escribe un alimento")
         if (usda && key.isBlank()) return toast("Guarda tu clave USDA en Ajustes")
-        val q = URLEncoder.encode(query.trim(), "UTF-8")
+        val q = URLEncoder.encode(if (usda) toEnglish(query.trim()) else query.trim(), "UTF-8")
         background({
             val a = if (usda) get("https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${URLEncoder.encode(key, "UTF-8")}&query=$q&pageSize=20&dataType=Foundation,SR%20Legacy").getJSONArray("foods")
             else get("https://world.openfoodfacts.org/cgi/search.pl?search_terms=$q&search_simple=1&action=process&json=1&page_size=20").getJSONArray("products")
@@ -718,7 +830,7 @@ class MainActivity : ComponentActivity() {
         val legend = centered("", 13f).also { list.addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }) }
 
         var details: TextView? = null
-        card().apply {
+        if (!f.editable) card().apply {
             val title = text("Información nutricional   ⌄", 16f, INK, true)
             addView(title)
             details = text("", 15f).apply { visibility = View.GONE }.also { addView(it) }
@@ -771,7 +883,7 @@ class MainActivity : ComponentActivity() {
                 seg.layoutParams = LinearLayout.LayoutParams(0, -1, energy[i].toFloat()).apply { marginEnd = dp(2) }
             }
             legend.text = "${tr("proteínas")} ${percent[0]}%  ·  carbs ${percent[1]}%  ·  ${tr("grasas")} ${percent[2]}%"
-            details!!.text = NAMES.indices.joinToString("\n") { "${tr(NAMES[it])}: ${show(it).removeSuffix(" g")}" }
+            details?.text = NAMES.indices.joinToString("\n") { "${tr(NAMES[it])}: ${show(it).removeSuffix(" g")}" }
         }
 
         fun chip(label: () -> String, onTap: () -> Unit) = text(label(), 16f, BLUE, true).apply {
@@ -819,6 +931,7 @@ class MainActivity : ComponentActivity() {
                 val o = JSONObject().put("name", label).put("grams", q).put("unit", unit).put("meal", meal)
                 if (portion) o.put("portions", num(amount.text.toString()))
                 KEYS.forEachIndexed { i, k -> o.put(k, (per100(i) ?: 0.0) * q / 100) }
+                if (f.editable) saveMine(label, List(KEYS.size) { per100(it) }, if (portion) num(size.text.toString()) else f.serving)
                 save(log().put(o)); render()
             }
         }
@@ -883,6 +996,7 @@ class MainActivity : ComponentActivity() {
                 setPadding(0, dp(12), 0, dp(4)); setOnClickListener { addScreen(m) }
             })
         }
+        waterCard()
         list.addView(text("Datos: Open Food Facts (ODbL) y USDA FoodData Central", 11f, Color.GRAY))
     }
 

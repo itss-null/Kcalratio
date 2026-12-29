@@ -2,7 +2,16 @@ plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 android {
   namespace 'cl.joako.kcalratio'
   compileSdk 34
-  defaultConfig { applicationId 'cl.joako.kcalratio'; minSdk 26; targetSdk 34; versionCode 1; versionName '1.0' }
+  defaultConfig { applicationId 'cl.joako.kcalratio'; minSdk 26; targetSdk 34; versionCode((System.getenv('VERSION_CODE') ?: '1') as int); versionName rootProject.file('VERSION').text.trim() }
+  signingConfigs {
+    fixed {
+      if (System.getenv('KEYSTORE_PASSWORD')) {
+        storeFile rootProject.file('release.p12'); storeType 'pkcs12'
+        storePassword System.getenv('KEYSTORE_PASSWORD'); keyAlias 'kcal'; keyPassword System.getenv('KEYSTORE_PASSWORD')
+      }
+    }
+  }
+  buildTypes { debug { if (System.getenv('KEYSTORE_PASSWORD')) signingConfig signingConfigs.fixed } }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
   kotlinOptions { jvmTarget = '17' }
 }
