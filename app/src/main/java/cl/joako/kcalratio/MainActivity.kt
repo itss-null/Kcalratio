@@ -2,6 +2,14 @@ package cl.joako.kcalratio
 
 import android.Manifest
 import android.app.AlertDialog
+import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -24,6 +32,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.text.Normalizer
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlin.concurrent.thread
 
 private val KEYS = listOf("kcal", "sugar", "fiber", "protein", "carbs", "fat")
@@ -31,11 +40,17 @@ private val NAMES = listOf("Calorías (kcal)", "Azúcares (g)", "Fibra (g)", "Pr
 private val OFF = listOf("energy-kcal_100g", "sugars_100g", "fiber_100g", "proteins_100g", "carbohydrates_100g", "fat_100g")
 private val USDA = listOf(listOf("208", "958", "957"), listOf("269", "269.3"), listOf("291"), listOf("203"), listOf("205"), listOf("204"))
 
+private val MEALS = listOf("Desayuno", "Almuerzo", "Cena", "Snacks")
+private val BLUE = Color.rgb(0, 102, 238)
+private val INK = Color.rgb(30, 34, 45)
+private val TRACK = Color.rgb(228, 231, 238)
+
 data class Food(val name: String, val values: List<Double?>)
 
 class MainActivity : ComponentActivity() {
     private val prefs by lazy { getSharedPreferences("data", MODE_PRIVATE) }
     private lateinit var list: LinearLayout
+    private var meal = "Snacks"
     private val photo by lazy { File(cacheDir, "label.jpg") }
     private val photoUri: Uri by lazy { FileProvider.getUriForFile(this, "$packageName.files", photo) }
 
@@ -46,53 +61,141 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(state: Bundle?) {
+        setTheme(android.R.style.Theme_DeviceDefault_Light_NoActionBar)
         super.onCreate(state)
-        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 32, 32, 32) }
-        setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(list) })
+        meal = state?.getString("meal") ?: "Snacks"
+        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(14)) }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; fitsSystemWindows = true; setBackgroundColor(Color.rgb(242, 243, 247))
+        }
+        root.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        val bar = LinearLayout(this).apply { setBackgroundColor(Color.WHITE) }
+        fun tab(t: String, action: () -> Unit) = bar.addView(
+            text(t, 14f, BLUE, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(18), 0, dp(18)); setOnClickListener { action() } },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        tab("◎ Metas") { goals() }
+        tab("▥ Escanear") {
+            meal = when (LocalTime.now().hour) { in 5..10 -> "Desayuno"; in 11..15 -> "Almuerzo"; in 19..23 -> "Cena"; else -> "Snacks" }
+            startScan()
+        }
+        tab("⚙ Clave USDA") { usdaKey() }
+        root.addView(bar)
+        setContentView(root)
         render()
     }
 
-    private fun button(text: String, action: () -> Unit) =
-        list.addView(Button(this).apply { this.text = text; setOnClickListener { action() } })
-    private fun label(text: String, size: Float = 16f) =
-        TextView(this).apply { this.text = text; textSize = size; setPadding(0, 12, 0, 12) }.also { list.addView(it) }
+    override fun onSaveInstanceState(out: Bundle) {
+        out.putString("meal", meal)
+        super.onSaveInstanceState(out)
+    }
+
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
     private fun num(s: String) = s.trim().replace(',', '.').toDoubleOrNull()
     private fun log() = JSONArray(prefs.getString(LocalDate.now().toString(), "[]"))
     private fun save(a: JSONArray) = prefs.edit().putString(LocalDate.now().toString(), a.toString()).apply()
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun goal(k: String) = num(prefs.getString("goal_$k", "").orEmpty())?.takeIf { it > 0 }
+    private fun fmt(v: Double) = "%.0f".format(v)
+
+    private fun text(t: String, size: Float = 15f, color: Int = INK, bold: Boolean = false) = TextView(this).apply {
+        text = t; textSize = size; setTextColor(color); setPadding(0, dp(4), 0, dp(4))
+        if (bold) typeface = Typeface.DEFAULT_BOLD
+    }
+
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(12), dp(16), dp(12))
+        background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(14).toFloat() }
+        list.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+    }
+
+    private fun ring(progress: Float, center: String) = object : View(this) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(c: Canvas) {
+            val r = minOf(width, height) / 2f - dp(8)
+            val x = width / 2f
+            val y = height / 2f
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(10).toFloat(); paint.color = TRACK
+            c.drawCircle(x, y, r, paint)
+            paint.color = if (progress > 1f) Color.rgb(220, 60, 60) else BLUE
+            c.drawArc(x - r, y - r, x + r, y + r, -90f, 360f * progress.coerceIn(0f, 1f), false, paint)
+            paint.style = Paint.Style.FILL; paint.textAlign = Paint.Align.CENTER
+            paint.color = INK; paint.textSize = dp(24).toFloat(); paint.isFakeBoldText = true
+            c.drawText(center, x, y + dp(4), paint)
+            paint.color = Color.GRAY; paint.textSize = dp(11).toFloat(); paint.isFakeBoldText = false
+            c.drawText(if (goal("kcal") == null) "consumidas" else "restantes", x, y + dp(22), paint)
+        }
+    }
+
+    private fun addMenu(target: String) {
+        meal = target
+        val options = arrayOf("Escanear código de barras", "Fotografiar etiqueta", "Buscar en Open Food Facts", "Buscar en USDA (en inglés)", "Ingresar a mano")
+        AlertDialog.Builder(this).setTitle("Agregar a $target").setItems(options) { _, i ->
+            when (i) {
+                0 -> startScan()
+                1 -> permission.launch(Manifest.permission.CAMERA)
+                2 -> search(false)
+                3 -> search(true)
+                else -> edit(Food("", List(6) { null }))
+            }
+        }.show()
+    }
+
+    private fun startScan() = scan.launch(ScanOptions().setPrompt("Apunta al código").setBeepEnabled(false).setOrientationLocked(false))
+
+    private fun goals() = form("Mis metas diarias", NAMES, KEYS.map { prefs.getString("goal_$it", "")!! }) { v ->
+        val e = prefs.edit(); KEYS.forEachIndexed { i, k -> e.putString("goal_$k", v[i]) }; e.apply(); render()
+    }
+
+    private fun usdaKey() = form("Clave gratis de api.data.gov", listOf("Clave"), listOf(prefs.getString("key", "")!!), false) {
+        prefs.edit().putString("key", it[0].trim()).apply()
+    }
 
     private fun render() {
         list.removeAllViews()
         val items = log()
-        label("Hoy", 24f)
-        KEYS.forEachIndexed { i, k ->
-            val total = (0 until items.length()).sumOf { items.getJSONObject(it).optDouble(k, 0.0) }
-            val goal = prefs.getString("goal_$k", "").orEmpty()
-            label("${NAMES[i]}: ${"%.1f".format(total)}" + if (goal.isBlank()) "" else " / $goal")
+        val all = (0 until items.length()).map { items.getJSONObject(it) }
+        val totals = KEYS.map { k -> all.sumOf { it.optDouble(k, 0.0) } }
+
+        list.addView(text("Hoy", 26f, INK, true))
+        card().apply {
+            addView(text("Calorías", 18f, INK, true))
+            val g = goal("kcal")
+            val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+            row.addView(ring(if (g == null) 0f else (totals[0] / g).toFloat(), fmt(if (g == null) totals[0] else g - totals[0])),
+                LinearLayout.LayoutParams(dp(140), dp(140)))
+            row.addView(text("Meta\n${g?.let(::fmt) ?: "sin definir"}\n\nConsumidas\n${fmt(totals[0])}").apply { setPadding(dp(24), 0, 0, 0) })
+            addView(row)
         }
-        button("Escanear código de barras") {
-            scan.launch(ScanOptions().setPrompt("Apunta al código").setBeepEnabled(false).setOrientationLocked(false))
-        }
-        button("Fotografiar etiqueta") { permission.launch(Manifest.permission.CAMERA) }
-        button("Buscar en Open Food Facts") { search(false) }
-        button("Buscar en USDA (en inglés)") { search(true) }
-        button("Ingresar a mano") { edit(Food("", List(6) { null })) }
-        button("Mis metas") { form("Mis metas diarias", NAMES, KEYS.map { prefs.getString("goal_$it", "")!! }) { v ->
-            val e = prefs.edit(); KEYS.forEachIndexed { i, k -> e.putString("goal_$k", v[i]) }; e.apply(); render()
-        } }
-        button("Clave USDA") { form("Clave gratis de api.data.gov", listOf("Clave"), listOf(prefs.getString("key", "")!!), false) {
-            prefs.edit().putString("key", it[0].trim()).apply()
-        } }
-        label("Registro (toca para borrar)", 20f)
-        for (i in 0 until items.length()) {
-            val o = items.getJSONObject(i)
-            label("• ${o.getString("name")} · ${o.getDouble("grams")} g · ${"%.0f".format(o.optDouble("kcal", 0.0))} kcal").setOnClickListener {
-                AlertDialog.Builder(this).setMessage("¿Borrar ${o.getString("name")}?")
-                    .setPositiveButton("Borrar") { _, _ -> items.remove(i); save(items); render() }
-                    .setNegativeButton("Cancelar", null).show()
+        card().apply {
+            addView(text("Nutrientes", 18f, INK, true))
+            for (i in 1 until KEYS.size) {
+                val g = goal(KEYS[i])
+                addView(text("${NAMES[i]}: ${"%.1f".format(totals[i])}" + (g?.let { " / ${fmt(it)}" } ?: ""), 14f))
+                if (g != null) addView(ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
+                    max = 1000; progress = (totals[i] / g * 1000).toInt()
+                    progressTintList = ColorStateList.valueOf(BLUE)
+                })
             }
         }
-        label("Datos: Open Food Facts (ODbL) y USDA FoodData Central", 12f)
+        for (m in MEALS) card().apply {
+            val mine = all.indices.filter { all[it].optString("meal", "Snacks") == m }
+            addView(text("$m   ·   ${fmt(mine.sumOf { all[it].optDouble("kcal", 0.0) })} kcal", 17f, INK, true))
+            for (i in mine) {
+                val o = all[i]
+                addView(text("${o.getString("name")}\n${o.getDouble("grams")} g  ·  ${fmt(o.optDouble("kcal", 0.0))} kcal", 14f).apply {
+                    setOnClickListener {
+                        AlertDialog.Builder(context).setMessage("¿Borrar ${o.getString("name")}?")
+                            .setPositiveButton("Borrar") { _, _ -> items.remove(i); save(items); render() }
+                            .setNegativeButton("Cancelar", null).show()
+                    }
+                })
+            }
+            addView(text("＋ AGREGAR ALIMENTO", 14f, BLUE, true).apply {
+                setPadding(0, dp(12), 0, dp(4)); setOnClickListener { addMenu(m) }
+            })
+        }
+        list.addView(text("Datos: Open Food Facts (ODbL) y USDA FoodData Central", 11f, Color.GRAY))
     }
 
     private fun form(title: String, hints: List<String>, initial: List<String>, numeric: Boolean = true, done: (List<String>) -> Unit) {
@@ -119,7 +222,7 @@ class MainActivity : ComponentActivity() {
             form("Revisa los valores", hints, listOf("") + f.values.map { it?.toString() ?: "" }) { v ->
                 val grams = num(v[0])
                 if (grams == null) { toast("Falta la cantidad; no se guardó"); return@form }
-                val o = JSONObject().put("name", name.text.toString().ifBlank { "Alimento" }).put("grams", grams)
+                val o = JSONObject().put("name", name.text.toString().ifBlank { "Alimento" }).put("grams", grams).put("meal", meal)
                 KEYS.forEachIndexed { i, k -> o.put(k, (num(v[i + 1]) ?: 0.0) * grams / 100) }
                 save(log().put(o)); render()
             }
