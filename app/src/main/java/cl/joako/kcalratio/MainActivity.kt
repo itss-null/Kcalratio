@@ -71,7 +71,11 @@ private val STYLES = listOf(
     Style("Dorado", "#C98A00", listOf("#7A4A00", "#E0A100", "#FFE58A")),
     Style("Neón", "#E0249A", listOf("#12002F", "#E0249A", "#00E5FF"), glow = true))
 
-private val EN = mapOf("Colores sólidos" to "Solid colors", "Degradados" to "Gradients", "porción" to "serving", "1 porción =   " to "1 serving =   ", "Hoy" to "Today", "Ayer" to "Yesterday", "Ajustes" to "Settings", "Apariencia" to "Appearance", "Temas" to "Themes", "Clara" to "Light", "Oscura" to "Dark", "Idioma" to "Language", "Mis metas" to "My goals", "Clave USDA" to "USDA key", "Guardada" to "Saved", "Sin configurar" to "Not set", "Calorías" to "Calories", "Nutrientes" to "Nutrients", "Calorías (kcal)" to "Calories (kcal)", "Azúcares (g)" to "Sugars (g)", "Fibra (g)" to "Fiber (g)", "Proteínas (g)" to "Protein (g)", "Carbohidratos (g)" to "Carbs (g)", "Grasas (g)" to "Fat (g)", "Desayuno" to "Breakfast", "Almuerzo" to "Lunch", "Cena" to "Dinner", "Snacks" to "Snacks", "＋ AGREGAR ALIMENTO" to "＋ ADD FOOD", "consumidas" to "eaten", "restantes" to "left", "proteínas" to "protein", "carbs" to "carbs", "grasas" to "fat", "▥  Escanear código de barras" to "▥  Scan barcode", "◉  Fotografiar etiqueta" to "◉  Photograph label", "✎  Ingresar a mano" to "✎  Manual entry", "▥  Escanear" to "▥  Scan", "✎  Manual" to "✎  Manual", "Buscar alimento" to "Search food", "Buscar en Open Food Facts" to "Search Open Food Facts", "Buscar en USDA (en inglés)" to "Search USDA", "Los resultados aparecerán aquí" to "Results appear here", "Sin resultados" to "No results", "Alimento" to "Food", "Nombre del alimento" to "Food name", "Producto sin nombre" to "Unnamed product", "Alimento propio" to "Own food", "Sin categoría" to "No category", "Información nutricional   ⌄" to "Nutrition facts   ⌄", "Valores por 100 g/ml (editables)" to "Values per 100 g/ml (editable)", "Sin dato" to "No data", "Cantidad   " to "Amount   ", "Datos de la base externa; compáralos con el envase. — = sin dato" to "External database data; check the package. — = no data", "Clave gratis de api.data.gov" to "Free key from api.data.gov", "Pega tu clave" to "Paste your key", "GUARDAR CLAVE" to "SAVE KEY", "GUARDAR METAS" to "SAVE GOALS", "Clave guardada" to "Key saved", "Metas guardadas" to "Goals saved", "Falta la cantidad" to "Enter an amount", "La base no tiene sus calorías; ingrésalo a mano" to "No calories in database; add it manually", "Escribe un alimento" to "Type a food", "Guarda tu clave USDA en Ajustes" to "Save your USDA key in Settings", "Cargando…" to "Loading…", "Falta el permiso de cámara" to "Camera permission needed", "Bienvenido a KcalRatio" to "Welcome to KcalRatio", "Tu registro de comidas, libre y en tu teléfono." to "Your food log, open source and on your phone.", "Tus metas" to "Your goals", "Opcional. Puedes cambiarlas después." to "Optional. You can change them later.", "Opcional. Solo para buscar en USDA." to "Optional. Only for USDA search.", "Continuar" to "Continue", "Omitir" to "Skip", "Empezar" to "Start")
+private val EN = mapOf("Progreso" to "Progress", "Tu peso" to "Your weight", "Tu altura" to "Your height", "Peso objetivo" to "Target weight",
+    "Definir" to "Cut", "Mantener" to "Maintain", "Volumen" to "Bulk", "Peso por mes" to "Weight by month", "Sin registros todavía" to "No records yet",
+    "GUARDAR PROGRESO" to "SAVE PROGRESS", "CALCULAR MACROS (calorías + proteína)" to "CALCULATE MACROS (calories + protein)",
+    "Escribe calorías y proteína" to "Enter calories and protein", "Demasiada proteína para esas calorías" to "Too much protein for those calories",
+    "Sobre ti" to "About you", "Tu objetivo" to "Your goal", "Desliza para ajustar. Opcional." to "Swipe to adjust. Optional.", "Opcional." to "Optional.", "Colores sólidos" to "Solid colors", "Degradados" to "Gradients", "porción" to "serving", "1 porción =   " to "1 serving =   ", "Hoy" to "Today", "Ayer" to "Yesterday", "Ajustes" to "Settings", "Apariencia" to "Appearance", "Temas" to "Themes", "Clara" to "Light", "Oscura" to "Dark", "Idioma" to "Language", "Mis metas" to "My goals", "Clave USDA" to "USDA key", "Guardada" to "Saved", "Sin configurar" to "Not set", "Calorías" to "Calories", "Nutrientes" to "Nutrients", "Calorías (kcal)" to "Calories (kcal)", "Azúcares (g)" to "Sugars (g)", "Fibra (g)" to "Fiber (g)", "Proteínas (g)" to "Protein (g)", "Carbohidratos (g)" to "Carbs (g)", "Grasas (g)" to "Fat (g)", "Desayuno" to "Breakfast", "Almuerzo" to "Lunch", "Cena" to "Dinner", "Snacks" to "Snacks", "＋ AGREGAR ALIMENTO" to "＋ ADD FOOD", "consumidas" to "eaten", "restantes" to "left", "proteínas" to "protein", "carbs" to "carbs", "grasas" to "fat", "▥  Escanear código de barras" to "▥  Scan barcode", "◉  Fotografiar etiqueta" to "◉  Photograph label", "✎  Ingresar a mano" to "✎  Manual entry", "▥  Escanear" to "▥  Scan", "✎  Manual" to "✎  Manual", "Buscar alimento" to "Search food", "Buscar en Open Food Facts" to "Search Open Food Facts", "Buscar en USDA (en inglés)" to "Search USDA", "Los resultados aparecerán aquí" to "Results appear here", "Sin resultados" to "No results", "Alimento" to "Food", "Nombre del alimento" to "Food name", "Producto sin nombre" to "Unnamed product", "Alimento propio" to "Own food", "Sin categoría" to "No category", "Información nutricional   ⌄" to "Nutrition facts   ⌄", "Valores por 100 g/ml (editables)" to "Values per 100 g/ml (editable)", "Sin dato" to "No data", "Cantidad   " to "Amount   ", "Datos de la base externa; compáralos con el envase. — = sin dato" to "External database data; check the package. — = no data", "Clave gratis de api.data.gov" to "Free key from api.data.gov", "Pega tu clave" to "Paste your key", "GUARDAR CLAVE" to "SAVE KEY", "GUARDAR METAS" to "SAVE GOALS", "Clave guardada" to "Key saved", "Metas guardadas" to "Goals saved", "Falta la cantidad" to "Enter an amount", "La base no tiene sus calorías; ingrésalo a mano" to "No calories in database; add it manually", "Escribe un alimento" to "Type a food", "Guarda tu clave USDA en Ajustes" to "Save your USDA key in Settings", "Cargando…" to "Loading…", "Falta el permiso de cámara" to "Camera permission needed", "Bienvenido a KcalRatio" to "Welcome to KcalRatio", "Tu registro de comidas, libre y en tu teléfono." to "Your food log, open source and on your phone.", "Tus metas" to "Your goals", "Opcional. Puedes cambiarlas después." to "Optional. You can change them later.", "Opcional. Solo para buscar en USDA." to "Optional. Only for USDA search.", "Continuar" to "Continue", "Omitir" to "Skip", "Empezar" to "Start")
 
 data class Food(val name: String, val values: List<Double?>, val editable: Boolean = true, val detail: String = "", val serving: Double? = null)
 
@@ -134,10 +138,12 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (screen == "home") finish() else back() }
         })
+        Reminder.schedule(this)
         render()
         if (!prefs.getBoolean("introDone", false)) intro(prefs.getInt("introStep", 0))
         else when (state?.getString("screen")) {
             "goals" -> goalsScreen()
+            "progress" -> progressScreen()
             "settings" -> settings()
             "appearance" -> appearance()
             "themes" -> themes()
@@ -295,7 +301,7 @@ class MainActivity : ComponentActivity() {
         goingBack = true
         when (screen) {
             "edit" -> addScreen(meal)
-            "appearance", "themes", "usda", "goals" -> settings()
+            "appearance", "themes", "usda", "goals", "progress" -> settings()
             "intro" -> { val n = prefs.getInt("introStep", 0); if (n == 0) finish() else intro(n - 1, false) }
             else -> render()
         }
@@ -330,9 +336,84 @@ class MainActivity : ComponentActivity() {
             box.addView(text(n, 13f, Color.GRAY))
             box.input("Sin dato", prefs.getString("goal_${KEYS[i]}", "")!!, true)
         }
+        box.action("CALCULAR MACROS (calorías + proteína)") { ratio(fields) }
         return {
             val e = prefs.edit(); KEYS.forEachIndexed { i, k -> e.putString("goal_$k", fields[i].text.toString()) }; e.apply()
         }
+    }
+
+    private val notify = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val aim get() = prefs.getInt("aim", 1)
+
+    private fun dial(box: LinearLayout, title: String, start: Float, min: Float, max: Float, step: Float, unit: String): Dial {
+        box.addView(centered(title, 16f, INK, true))
+        return Dial(this, start, min, max, step, unit, BLUE, INK).also { box.addView(it, LinearLayout.LayoutParams(-1, -2)) }
+    }
+
+    private fun weights() = JSONObject(prefs.getString("weights", "{}")!!)
+
+    private fun saveWeight(kg: Float) {
+        prefs.edit().putFloat("weight", kg).putString("weights", weights().put(LocalDate.now().toString(), kg.toDouble()).toString()).apply()
+        Reminder.schedule(this)
+        if (android.os.Build.VERSION.SDK_INT >= 33) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    private fun bodyFields(): () -> Unit {
+        var weight: Dial? = null
+        var height: Dial? = null
+        card().apply { weight = dial(this, "Tu peso", prefs.getFloat("weight", 70f), 30f, 250f, 0.5f, "kg") }
+        card().apply { height = dial(this, "Tu altura", prefs.getFloat("height", 170f), 120f, 220f, 1f, "cm") }
+        return { prefs.edit().putFloat("height", height!!.value).apply(); saveWeight(weight!!.value) }
+    }
+
+    private fun aimFields(): () -> Unit {
+        var chosen = aim
+        val tiles = mutableListOf<LinearLayout>()
+        fun paintTiles() = tiles.forEachIndexed { i, t ->
+            t.background = rounded(CARD, 20).apply { if (i == chosen) setStroke(dp(3), BLUE) }
+        }
+        listOf("🔥" to "Definir", "⚖" to "Mantener", "💪" to "Volumen").forEachIndexed { i, (icon, title) ->
+            val tile = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(18))
+                addView(text(icon, 36f)); addView(text(title, 20f, INK, true).apply { setPadding(dp(18), 0, 0, 0) })
+                setOnClickListener { chosen = i; paintTiles() }
+            }
+            tiles.add(tile)
+            list.addView(tile, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        }
+        paintTiles()
+        var target: Dial? = null
+        card().apply { target = dial(this, "Peso objetivo", prefs.getFloat("target", prefs.getFloat("weight", 70f)), 30f, 250f, 0.5f, "kg") }
+        return { prefs.edit().putInt("aim", chosen).putFloat("target", target!!.value).apply() }
+    }
+
+    private fun progressScreen() {
+        open("progress", "Progreso")
+        val data = weights()
+        val months = data.keys().asSequence().sorted().associateBy { it.take(7) }.values.toList().takeLast(6)
+        card().apply {
+            addView(text("Peso por mes", 18f, INK, true))
+            if (months.isEmpty()) addView(text("Sin registros todavía", 14f, Color.GRAY))
+            else addView(Chart(this@MainActivity, months.map { it.substring(5, 7) + "/" + it.substring(2, 4) to data.getDouble(it).toFloat() },
+                prefs.getFloat("target", 0f), BLUE, INK), LinearLayout.LayoutParams(-1, dp(200)))
+        }
+        val body = bodyFields()
+        val goalAim = aimFields()
+        card().apply { action("GUARDAR PROGRESO") { goalAim(); body(); progressScreen() } }
+    }
+
+    /** Reparte las calorías restantes según el objetivo, a partir de calorías y proteína. */
+    private fun ratio(fields: List<EditText>) {
+        val kcal = num(fields[0].text.toString())
+        val protein = num(fields[3].text.toString())
+        if (kcal == null || protein == null) return toast("Escribe calorías y proteína")
+        val fat = kcal * (if (aim == 1) 0.30 else 0.25) / 9
+        val carbs = (kcal - protein * 4 - fat * 9) / 4
+        if (carbs < 0) return toast("Demasiada proteína para esas calorías")
+        fields[1].setText(fmt(kcal * 0.10 / 4))
+        fields[2].setText(fmt(kcal * 14 / 1000))
+        fields[4].setText(fmt(carbs))
+        fields[5].setText(fmt(fat))
     }
 
     private fun goalsScreen() {
@@ -390,12 +471,14 @@ class MainActivity : ComponentActivity() {
         lift(footer)
         (list.parent as ScrollView).scrollTo(0, 0)
         var store: () -> Unit = {}
-        list.addView(centered(listOf("🥑", "🎯", "🔑")[step], 64f))
-        list.addView(centered(listOf("Bienvenido a KcalRatio", "Tus metas", "Clave USDA")[step], 28f, INK, true))
-        list.addView(centered(listOf("Tu registro de comidas, libre y en tu teléfono.", "Opcional. Puedes cambiarlas después.", "Opcional. Solo para buscar en USDA.")[step], 15f, Color.GRAY).apply { setPadding(0, 0, 0, dp(20)) })
+        list.addView(centered(listOf("🥑", "📏", "🎯", "🍽", "🔑")[step], 64f))
+        list.addView(centered(listOf("Bienvenido a KcalRatio", "Sobre ti", "Tu objetivo", "Tus metas", "Clave USDA")[step], 28f, INK, true))
+        list.addView(centered(listOf("Tu registro de comidas, libre y en tu teléfono.", "Desliza para ajustar. Opcional.", "Opcional.", "Opcional. Puedes cambiarlas después.", "Opcional. Solo para buscar en USDA.")[step], 15f, Color.GRAY).apply { setPadding(0, 0, 0, dp(20)) })
         when (step) {
             0 -> { appearanceOptions(); themeStrip(); languageOptions() }
-            1 -> card().apply { store = goalFields(this) }
+            1 -> store = bodyFields()
+            2 -> store = aimFields()
+            3 -> card().apply { store = goalFields(this) }
             else -> card().apply {
                 addView(text("Clave gratis de api.data.gov", 13f, Color.GRAY))
                 val key = input("Pega tu clave", prefs.getString("key", "")!!)
@@ -408,10 +491,10 @@ class MainActivity : ComponentActivity() {
             animate().alpha(1f).translationX(0f).setStartDelay(i * 70L).setDuration(380).setInterpolator(DecelerateInterpolator()).start()
         }
         fun next() {
-            if (step < 2) intro(step + 1) else { prefs.edit().putBoolean("introDone", true).apply(); render() }
+            if (step < 4) intro(step + 1) else { prefs.edit().putBoolean("introDone", true).apply(); render() }
         }
-        footer.addView(centered((0..2).joinToString("  ") { if (it == step) "●" else "○" }, 12f, BLUE))
-        footer.addView(centered(if (step == 2) "Empezar" else "Continuar", 17f, Color.WHITE, true).apply {
+        footer.addView(centered((0..4).joinToString("  ") { if (it == step) "●" else "○" }, 12f, BLUE))
+        footer.addView(centered(if (step == 4) "Empezar" else "Continuar", 17f, Color.WHITE, true).apply {
             setPadding(0, dp(15), 0, dp(15)); background = rounded(BLUE, 28); setOnClickListener { store(); next() }
         })
         if (step > 0) footer.addView(centered("Omitir", 15f, Color.GRAY).apply { setPadding(0, dp(12), 0, dp(4)); setOnClickListener { next() } })
@@ -420,6 +503,7 @@ class MainActivity : ComponentActivity() {
     private fun settings() {
         open("settings", "Ajustes")
         entry("Mis metas", "") { goalsScreen() }
+        entry("Progreso", "") { progressScreen() }
         entry("Apariencia", if (dark) "Oscura" else "Clara") { appearance() }
         entry("Temas", style.name) { themes() }
         entry("Clave USDA", if (prefs.getString("key", "").isNullOrBlank()) "Sin configurar" else "Guardada") { usdaScreen() }
