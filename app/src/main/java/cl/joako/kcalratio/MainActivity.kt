@@ -23,6 +23,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
+import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
 import android.text.TextWatcher
@@ -71,7 +72,10 @@ private val STYLES = listOf(
     Style("Dorado", "#C98A00", listOf("#7A4A00", "#E0A100", "#FFE58A")),
     Style("Neón", "#E0249A", listOf("#12002F", "#E0249A", "#00E5FF"), glow = true))
 
-private val EN = mapOf("Progreso" to "Progress", "Tu peso" to "Your weight", "Tu altura" to "Your height", "Peso objetivo" to "Target weight",
+private val EN = mapOf("Colaboradores" to "Contributors", "Donación voluntaria" to "Voluntary donation", "Ir a Ko-fi" to "Go to Ko-fi",
+    "Quienes donen se mostrarán como colaboradores en GitHub y en la página Colaboradores de la app. Escribe en el mensaje de Ko-fi el nombre con el que quieres aparecer." to "Donors will be listed as supporters on GitHub and in the app's Contributors page. Write the name you want shown in your Ko-fi message.",
+    "Acepto aparecer como colaborador de la app" to "I agree to be listed as a supporter of the app",
+    "Código" to "Code", "Apoyan el proyecto" to "Supporters", "Todavía no hay nadie" to "Nobody yet", "No se pudo abrir el enlace" to "Could not open the link", "Progreso" to "Progress", "Tu peso" to "Your weight", "Tu altura" to "Your height", "Peso objetivo" to "Target weight",
     "Definir" to "Cut", "Mantener" to "Maintain", "Volumen" to "Bulk", "Peso por mes" to "Weight by month", "Sin registros todavía" to "No records yet",
     "GUARDAR PROGRESO" to "SAVE PROGRESS", "CALCULAR MACROS (calorías + proteína)" to "CALCULATE MACROS (calories + protein)",
     "Escribe calorías y proteína" to "Enter calories and protein", "Demasiada proteína para esas calorías" to "Too much protein for those calories",
@@ -144,6 +148,7 @@ class MainActivity : ComponentActivity() {
         else when (state?.getString("screen")) {
             "goals" -> goalsScreen()
             "progress" -> progressScreen()
+            "contributors" -> contributorsScreen()
             "settings" -> settings()
             "appearance" -> appearance()
             "themes" -> themes()
@@ -301,7 +306,7 @@ class MainActivity : ComponentActivity() {
         goingBack = true
         when (screen) {
             "edit" -> addScreen(meal)
-            "appearance", "themes", "usda", "goals", "progress" -> settings()
+            "appearance", "themes", "usda", "goals", "progress", "contributors" -> settings()
             "intro" -> { val n = prefs.getInt("introStep", 0); if (n == 0) finish() else intro(n - 1, false) }
             else -> render()
         }
@@ -507,6 +512,72 @@ class MainActivity : ComponentActivity() {
         entry("Apariencia", if (dark) "Oscura" else "Clara") { appearance() }
         entry("Temas", style.name) { themes() }
         entry("Clave USDA", if (prefs.getString("key", "").isNullOrBlank()) "Sin configurar" else "Guardada") { usdaScreen() }
+        entry("Colaboradores", "") { contributorsScreen() }
+        socialRow()
+    }
+
+    private fun openLink(url: String) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.onFailure { toast("No se pudo abrir el enlace") }
+    }
+
+    /** Los logos se leen de res/drawable por nombre. */
+    private fun socialRow() {
+        val row = LinearLayout(this)
+        fun icon(file: String, label: String, run: () -> Unit) {
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                setPadding(0, dp(12), 0, dp(10)); background = rounded(CARD, 24)
+                contentDescription = label
+                setOnClickListener { run() }
+            }
+            val id = resources.getIdentifier(file, "drawable", packageName)
+            if (id != 0) box.addView(ImageView(this).apply { setImageResource(id) }, LinearLayout.LayoutParams(dp(36), dp(36)))
+            box.addView(centered(label, 12f, Color.GRAY))
+            row.addView(box, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(5), 0, dp(5), 0) })
+        }
+        icon("logo_discord", "Discord") { openLink("https://discord.gg/nZuGxB5RPJ") }
+        icon("logo_kofi", "Ko-fi") { donate() }
+        icon("logo_github", "GitHub") { openLink("https://github.com/itss-null/Kcalratio") }
+        list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+    }
+
+    private fun donate() {
+        val accept = CheckBox(this).apply { text = tr("Acepto aparecer como colaborador de la app") }
+        val box = LinearLayout(this).apply { setPadding(dp(20), 0, dp(20), 0); addView(accept) }
+        val dialog = AlertDialog.Builder(this).setTitle(tr("Donación voluntaria"))
+            .setMessage(tr("Quienes donen se mostrarán como colaboradores en GitHub y en la página Colaboradores de la app. Escribe en el mensaje de Ko-fi el nombre con el que quieres aparecer."))
+            .setView(box)
+            .setPositiveButton(tr("Continuar")) { _, _ -> openLink("https://ko-fi.com/eljuako") }
+            .setNegativeButton(android.R.string.cancel, null).show()
+        val next = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        next.isEnabled = false
+        accept.setOnCheckedChangeListener { _, checked -> next.isEnabled = checked }
+    }
+
+    /** Lee GitHub cada vez que se abre; sin internet muestra la última lista guardada. */
+    private fun contributorsScreen() {
+        open("contributors", "Colaboradores")
+        val box = card()
+        fun show(data: JSONObject) {
+            box.removeAllViews()
+            listOf("code" to "Código", "donors" to "Apoyan el proyecto").forEach { (key, title) ->
+                box.addView(text(title, 18f, INK, true))
+                val names = data.optJSONArray(key) ?: JSONArray()
+                if (names.length() == 0) box.addView(text("Todavía no hay nadie", 14f, Color.GRAY))
+                for (i in 0 until names.length()) box.addView(text(names.getString(i), 16f))
+            }
+        }
+        show(JSONObject(prefs.getString("people", "{}")!!))
+        background({
+            val users = JSONArray(download("https://api.github.com/repos/itss-null/Kcalratio/contributors?per_page=100"))
+            val code = (0 until users.length()).map { users.getJSONObject(it) }.filter { it.optString("type") != "Bot" }.map { it.getString("login") }
+            val donors = download("https://raw.githubusercontent.com/itss-null/Kcalratio/main/COLABORADORES.md")
+                .lines().filter { it.startsWith("- ") }.map { it.drop(2).trim() }
+            JSONObject().put("code", JSONArray(code)).put("donors", JSONArray(donors))
+        }) { data ->
+            prefs.edit().putString("people", data.toString()).apply()
+            if (box.isAttachedToWindow) show(data)
+        }
     }
 
     private fun entry(title: String, detail: String, go: () -> Unit) = card().apply {
@@ -825,14 +896,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun get(url: String): JSONObject {
+    private fun get(url: String) = JSONObject(download(url))
+
+    private fun download(url: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
         c.setRequestProperty("User-Agent", "KcalRatio/1.0 (Android; codigo abierto)")
         c.connectTimeout = 15000; c.readTimeout = 20000
         try {
             if (c.responseCode == 404) error("No encontrado")
             if (c.responseCode != 200) error("Servidor respondió ${c.responseCode}")
-            return JSONObject(c.inputStream.bufferedReader().readText())
+            return c.inputStream.bufferedReader().readText()
         } finally { c.disconnect() }
     }
 
