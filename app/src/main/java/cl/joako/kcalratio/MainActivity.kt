@@ -8,6 +8,8 @@ import java.util.Locale
 import java.time.format.DateTimeFormatter
 import androidx.core.graphics.ColorUtils
 import android.animation.ValueAnimator
+import android.animation.LayoutTransition
+import android.animation.ObjectAnimator
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
@@ -69,9 +71,9 @@ private val STYLES = listOf(
     Style("Dorado", "#C98A00", listOf("#7A4A00", "#E0A100", "#FFE58A")),
     Style("Neón", "#E0249A", listOf("#12002F", "#E0249A", "#00E5FF"), glow = true))
 
-private val EN = mapOf("Hoy" to "Today", "Ayer" to "Yesterday", "Ajustes" to "Settings", "Apariencia" to "Appearance", "Temas" to "Themes", "Clara" to "Light", "Oscura" to "Dark", "Idioma" to "Language", "Mis metas" to "My goals", "Clave USDA" to "USDA key", "Guardada" to "Saved", "Sin configurar" to "Not set", "Calorías" to "Calories", "Nutrientes" to "Nutrients", "Calorías (kcal)" to "Calories (kcal)", "Azúcares (g)" to "Sugars (g)", "Fibra (g)" to "Fiber (g)", "Proteínas (g)" to "Protein (g)", "Carbohidratos (g)" to "Carbs (g)", "Grasas (g)" to "Fat (g)", "Desayuno" to "Breakfast", "Almuerzo" to "Lunch", "Cena" to "Dinner", "Snacks" to "Snacks", "＋ AGREGAR ALIMENTO" to "＋ ADD FOOD", "consumidas" to "eaten", "restantes" to "left", "proteínas" to "protein", "carbs" to "carbs", "grasas" to "fat", "▥  Escanear código de barras" to "▥  Scan barcode", "◉  Fotografiar etiqueta" to "◉  Photograph label", "✎  Ingresar a mano" to "✎  Manual entry", "▥  Escanear" to "▥  Scan", "✎  Manual" to "✎  Manual", "Buscar alimento" to "Search food", "Buscar en Open Food Facts" to "Search Open Food Facts", "Buscar en USDA (en inglés)" to "Search USDA", "Los resultados aparecerán aquí" to "Results appear here", "Sin resultados" to "No results", "Alimento" to "Food", "Nombre del alimento" to "Food name", "Producto sin nombre" to "Unnamed product", "Alimento propio" to "Own food", "Sin categoría" to "No category", "Información nutricional   ⌄" to "Nutrition facts   ⌄", "Valores por 100 g/ml (editables)" to "Values per 100 g/ml (editable)", "Sin dato" to "No data", "Cantidad   " to "Amount   ", "Datos de la base externa; compáralos con el envase. — = sin dato" to "External database data; check the package. — = no data", "Clave gratis de api.data.gov" to "Free key from api.data.gov", "Pega tu clave" to "Paste your key", "GUARDAR CLAVE" to "SAVE KEY", "GUARDAR METAS" to "SAVE GOALS", "Clave guardada" to "Key saved", "Metas guardadas" to "Goals saved", "Falta la cantidad" to "Enter an amount", "La base no tiene sus calorías; ingrésalo a mano" to "No calories in database; add it manually", "Escribe un alimento" to "Type a food", "Guarda tu clave USDA en Ajustes" to "Save your USDA key in Settings", "Cargando…" to "Loading…", "Falta el permiso de cámara" to "Camera permission needed", "Bienvenido a KcalRatio" to "Welcome to KcalRatio", "Tu registro de comidas, libre y en tu teléfono." to "Your food log, open source and on your phone.", "Tus metas" to "Your goals", "Opcional. Puedes cambiarlas después." to "Optional. You can change them later.", "Opcional. Solo para buscar en USDA." to "Optional. Only for USDA search.", "Continuar" to "Continue", "Omitir" to "Skip", "Empezar" to "Start")
+private val EN = mapOf("porción" to "serving", "1 porción =   " to "1 serving =   ", "Hoy" to "Today", "Ayer" to "Yesterday", "Ajustes" to "Settings", "Apariencia" to "Appearance", "Temas" to "Themes", "Clara" to "Light", "Oscura" to "Dark", "Idioma" to "Language", "Mis metas" to "My goals", "Clave USDA" to "USDA key", "Guardada" to "Saved", "Sin configurar" to "Not set", "Calorías" to "Calories", "Nutrientes" to "Nutrients", "Calorías (kcal)" to "Calories (kcal)", "Azúcares (g)" to "Sugars (g)", "Fibra (g)" to "Fiber (g)", "Proteínas (g)" to "Protein (g)", "Carbohidratos (g)" to "Carbs (g)", "Grasas (g)" to "Fat (g)", "Desayuno" to "Breakfast", "Almuerzo" to "Lunch", "Cena" to "Dinner", "Snacks" to "Snacks", "＋ AGREGAR ALIMENTO" to "＋ ADD FOOD", "consumidas" to "eaten", "restantes" to "left", "proteínas" to "protein", "carbs" to "carbs", "grasas" to "fat", "▥  Escanear código de barras" to "▥  Scan barcode", "◉  Fotografiar etiqueta" to "◉  Photograph label", "✎  Ingresar a mano" to "✎  Manual entry", "▥  Escanear" to "▥  Scan", "✎  Manual" to "✎  Manual", "Buscar alimento" to "Search food", "Buscar en Open Food Facts" to "Search Open Food Facts", "Buscar en USDA (en inglés)" to "Search USDA", "Los resultados aparecerán aquí" to "Results appear here", "Sin resultados" to "No results", "Alimento" to "Food", "Nombre del alimento" to "Food name", "Producto sin nombre" to "Unnamed product", "Alimento propio" to "Own food", "Sin categoría" to "No category", "Información nutricional   ⌄" to "Nutrition facts   ⌄", "Valores por 100 g/ml (editables)" to "Values per 100 g/ml (editable)", "Sin dato" to "No data", "Cantidad   " to "Amount   ", "Datos de la base externa; compáralos con el envase. — = sin dato" to "External database data; check the package. — = no data", "Clave gratis de api.data.gov" to "Free key from api.data.gov", "Pega tu clave" to "Paste your key", "GUARDAR CLAVE" to "SAVE KEY", "GUARDAR METAS" to "SAVE GOALS", "Clave guardada" to "Key saved", "Metas guardadas" to "Goals saved", "Falta la cantidad" to "Enter an amount", "La base no tiene sus calorías; ingrésalo a mano" to "No calories in database; add it manually", "Escribe un alimento" to "Type a food", "Guarda tu clave USDA en Ajustes" to "Save your USDA key in Settings", "Cargando…" to "Loading…", "Falta el permiso de cámara" to "Camera permission needed", "Bienvenido a KcalRatio" to "Welcome to KcalRatio", "Tu registro de comidas, libre y en tu teléfono." to "Your food log, open source and on your phone.", "Tus metas" to "Your goals", "Opcional. Puedes cambiarlas después." to "Optional. You can change them later.", "Opcional. Solo para buscar en USDA." to "Optional. Only for USDA search.", "Continuar" to "Continue", "Omitir" to "Skip", "Empezar" to "Start")
 
-data class Food(val name: String, val values: List<Double?>, val editable: Boolean = true, val detail: String = "")
+data class Food(val name: String, val values: List<Double?>, val editable: Boolean = true, val detail: String = "", val serving: Double? = null)
 
 class MainActivity : ComponentActivity() {
     private val prefs by lazy { getSharedPreferences("data", MODE_PRIVATE) }
@@ -79,6 +81,9 @@ class MainActivity : ComponentActivity() {
     private var meal = "Snacks"
     private var screen = "home"
     private var calendarX: Int? = null
+    private var lastRing = 0f
+    private var goingBack = false
+    private val lastBars = IntArray(6)
     private lateinit var bar: LinearLayout
     private lateinit var footer: LinearLayout
     private var day: LocalDate = LocalDate.now()
@@ -119,10 +124,10 @@ class MainActivity : ComponentActivity() {
         tab("▥  Escanear") { quick(); startScan() }
         tab("✎  Manual") { quick(); edit(Food("", List(6) { null })) }
         footer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setBackgroundColor(CARD); visibility = View.GONE
+            orientation = LinearLayout.VERTICAL; background = rounded(CARD, 30); elevation = dp(10).toFloat(); visibility = View.GONE
             setPadding(dp(16), dp(8), dp(16), dp(12))
         }
-        root.addView(footer)
+        root.addView(footer, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), dp(6), dp(16), dp(14)) })
         root.addView(bar, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(36), dp(6), dp(36), dp(14)) })
         setContentView(root)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -163,6 +168,7 @@ class MainActivity : ComponentActivity() {
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
+        layoutTransition = LayoutTransition()
         setPadding(dp(16), dp(12), dp(16), dp(12))
         background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(14).toFloat()
             if (style.glow) setStroke(dp(2), BLUE)
@@ -173,6 +179,8 @@ class MainActivity : ComponentActivity() {
     private fun ring(progress: Float, center: String) = object : View(this) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var anim = 0f
+        private val from = lastRing
+        private val to = progress.coerceIn(0f, 1f).also { lastRing = it }
         init { if (style.glow) setLayerType(LAYER_TYPE_SOFTWARE, null) }
         override fun onAttachedToWindow() {
             super.onAttachedToWindow()
@@ -190,7 +198,7 @@ class MainActivity : ComponentActivity() {
             c.drawCircle(x, y, r, paint)
             paint.color = if (progress > 1f) Color.rgb(220, 60, 60) else BLUE
             if (style.glow) paint.setShadowLayer(dp(7).toFloat(), 0f, 0f, paint.color)
-            c.drawArc(x - r, y - r, x + r, y + r, -90f, 360f * progress.coerceIn(0f, 1f) * anim, false, paint)
+            c.drawArc(x - r, y - r, x + r, y + r, -90f, 360f * (from + (to - from) * anim), false, paint)
             paint.clearShadowLayer()
             paint.style = Paint.Style.FILL; paint.textAlign = Paint.Align.CENTER
             paint.color = INK; paint.textSize = dp(24).toFloat(); paint.isFakeBoldText = true
@@ -235,7 +243,11 @@ class MainActivity : ComponentActivity() {
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply { setColor(if (active) BLUE else CARD); cornerRadius = dp(12).toFloat() }
                 if (future) alpha = 0.45f
-                else setOnClickListener { calendarX = scroll.scrollX; day = d; followToday = d == LocalDate.now(); render() }
+                else setOnClickListener {
+                    val older = d.isBefore(day)
+                    calendarX = scroll.scrollX; day = d; followToday = d == LocalDate.now(); render()
+                    enter(2, older)
+                }
             }
             row.addView(cell, LinearLayout.LayoutParams((resources.displayMetrics.widthPixels - dp(28)) / 7 - dp(4), -2).apply { setMargins(dp(2), 0, dp(2), 0) })
             if (d == today) todayCell = cell
@@ -251,7 +263,25 @@ class MainActivity : ComponentActivity() {
         if (screen == "home" && followToday && day != LocalDate.now()) { day = LocalDate.now(); render() }
     }
 
+    /** Transición igual a la bienvenida: cada bloque entra deslizándose, uno tras otro. */
+    private fun enter(first: Int = 0, fromLeft: Boolean = goingBack) = list.post {
+        for (i in first until list.childCount) list.getChildAt(i).apply {
+            alpha = 0f
+            translationX = if (fromLeft) -dp(60).toFloat() else dp(60).toFloat()
+            animate().alpha(1f).translationX(0f).setStartDelay((i - first) * 70L).setDuration(380).setInterpolator(DecelerateInterpolator()).start()
+        }
+        goingBack = false
+    }
+
+    /** Las islas inferiores suben desde abajo. */
+    private fun lift(v: View) {
+        v.alpha = 0f
+        v.translationY = dp(90).toFloat()
+        v.animate().alpha(1f).translationY(0f).setStartDelay(120).setDuration(420).setInterpolator(DecelerateInterpolator()).start()
+    }
+
     private fun open(name: String, title: String) {
+        enter()
         screen = name
         list.removeAllViews()
         footer.removeAllViews()
@@ -262,6 +292,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun back() {
+        goingBack = true
         when (screen) {
             "edit" -> addScreen(meal)
             "appearance", "themes", "usda", "goals" -> settings()
@@ -352,6 +383,7 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putInt("introStep", step).apply()
         list.removeAllViews(); footer.removeAllViews()
         bar.visibility = View.GONE; footer.visibility = View.VISIBLE
+        lift(footer)
         (list.parent as ScrollView).scrollTo(0, 0)
         var store: () -> Unit = {}
         list.addView(centered(listOf("🥑", "🎯", "🔑")[step], 64f))
@@ -544,6 +576,7 @@ class MainActivity : ComponentActivity() {
         fun per100(i: Int) = if (f.editable) num(inputs[i].text.toString()) else f.values[i]
 
         footer.visibility = View.VISIBLE
+        lift(footer)
         val amountRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         amountRow.addView(text("Cantidad   ", 14f, Color.GRAY))
         val amount = EditText(this).apply {
@@ -553,11 +586,23 @@ class MainActivity : ComponentActivity() {
         }
         amountRow.addView(amount, LinearLayout.LayoutParams(0, -2, 1f))
 
+        var portion = f.serving != null
+        if (portion) amount.setText("1")
+        val sizeRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; visibility = if (portion) View.VISIBLE else View.GONE }
+        sizeRow.addView(text("1 porción =   ", 14f, Color.GRAY))
+        val size = EditText(this).apply {
+            setText(f.serving?.let(::fmt) ?: ""); hint = "120"; gravity = Gravity.CENTER
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            keyListener = android.text.method.DigitsKeyListener.getInstance("0123456789.,")
+        }
+        sizeRow.addView(size, LinearLayout.LayoutParams(0, -2, 1f))
+        fun total(): Double? = num(amount.text.toString())?.let { n -> if (portion) num(size.text.toString())?.times(n) else n }
+
         fun refresh() {
-            val q = num(amount.text.toString()) ?: 0.0
+            val q = total() ?: 0.0
             val v = List(KEYS.size) { per100(it)?.times(q / 100) }
             fun show(i: Int) = v[i]?.let { if (i == 0) fmt(it) else "%.1f g".format(it) } ?: "—"
-            caption.text = (if (english) "Per " else "Datos por ") + "${amount.text} $unit"
+            caption.text = (if (english) "Per " else "Datos por ") + "${"%.0f".format(q)} $unit"
             listOf(0, 3, 4, 5).forEachIndexed { t, i -> tiles[t].text = show(i) }
             val energy = listOf((v[3] ?: 0.0) * 4, (v[4] ?: 0.0) * 4, (v[5] ?: 0.0) * 9)
             val total = energy.sum()
@@ -569,10 +614,24 @@ class MainActivity : ComponentActivity() {
             details!!.text = NAMES.indices.joinToString("\n") { "${tr(NAMES[it])}: ${show(it).removeSuffix(" g")}" }
         }
 
-        val units = text("g  ⇄", 16f, BLUE, true).apply { gravity = Gravity.CENTER; setPadding(dp(20), dp(12), dp(20), dp(12)) }
-        units.setOnClickListener { unit = if (unit == "g") "ml" else "g"; units.text = "$unit  ⇄"; refresh() }
+        fun chip(label: () -> String, onTap: () -> Unit) = text(label(), 16f, BLUE, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(18), dp(12), dp(18), dp(12))
+            setOnClickListener { onTap(); text = tr(label()); refresh() }
+        }
+        val sizeUnit = chip({ "$unit  ⇄" }) { unit = if (unit == "g") "ml" else "g" }
+        sizeRow.addView(sizeUnit)
+        var units: TextView? = null
+        units = chip({ (if (portion) tr("porción") else unit) + "  ⇄" }) {
+            if (portion) { portion = false; unit = "g"; amount.setText("100") }
+            else if (unit == "g") unit = "ml"
+            else { portion = true; unit = "g"; amount.setText("1") }
+            sizeRow.visibility = if (portion) View.VISIBLE else View.GONE
+            sizeUnit.text = "$unit  ⇄"
+        }
         amountRow.addView(units)
         footer.addView(amountRow)
+        footer.addView(sizeRow)
+        size.onChange { refresh() }
 
         val meals = LinearLayout(this).apply { visibility = View.GONE }
         val addRow = LinearLayout(this)
@@ -592,12 +651,13 @@ class MainActivity : ComponentActivity() {
         footer.addView(addRow)
 
         add.setOnClickListener {
-            val q = num(amount.text.toString())
+            val q = total()
             if (q == null || q <= 0) toast("Falta la cantidad")
             else if (!f.editable && per100(0) == null) toast("La base no tiene sus calorías; ingrésalo a mano")
             else {
                 val label = (name?.text?.toString() ?: f.name).ifBlank { "Alimento" }
                 val o = JSONObject().put("name", label).put("grams", q).put("unit", unit).put("meal", meal)
+                if (portion) o.put("portions", num(amount.text.toString()))
                 KEYS.forEachIndexed { i, k -> o.put(k, (per100(i) ?: 0.0) * q / 100) }
                 save(log().put(o)); render()
             }
@@ -608,6 +668,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun render() {
+        if (screen != "home") {
+            enter(fromLeft = true)
+            lift(bar)
+        }
         screen = "home"
         footer.visibility = View.GONE
         bar.visibility = View.VISIBLE
@@ -633,7 +697,11 @@ class MainActivity : ComponentActivity() {
                 val g = goal(KEYS[i])
                 addView(text("${tr(NAMES[i])}: ${"%.1f".format(totals[i])}" + (g?.let { " / ${fmt(it)}" } ?: ""), 14f))
                 if (g != null) addView(ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
-                    max = 1000; progress = (totals[i] / g * 1000).toInt()
+                    max = 1000
+                    val to = (totals[i] / g * 1000).toInt().coerceIn(0, 1000)
+                    ObjectAnimator.ofInt(this, "progress", lastBars[i], to).apply { duration = 900; startDelay = 150L + i * 90; start() }
+                    progress = lastBars[i]
+                    lastBars[i] = to
                     progressTintList = ColorStateList.valueOf(BLUE)
                 })
             }
@@ -643,7 +711,7 @@ class MainActivity : ComponentActivity() {
             addView(text("${tr(m)}   ·   ${fmt(mine.sumOf { all[it].optDouble("kcal", 0.0) })} kcal", 17f, INK, true))
             for (i in mine) {
                 val o = all[i]
-                addView(text("${o.getString("name")}\n${o.getDouble("grams")} ${o.optString("unit", "g")}  ·  ${fmt(o.optDouble("kcal", 0.0))} kcal", 14f).apply {
+                addView(text("${o.getString("name")}\n${if (o.has("portions")) "${o.getDouble("portions")} ${tr("porción")} · " else ""}${o.getDouble("grams")} ${o.optString("unit", "g")}  ·  ${fmt(o.optDouble("kcal", 0.0))} kcal", 14f).apply {
                     setOnClickListener {
                         AlertDialog.Builder(context).setMessage((if (english) "Delete " else "¿Borrar ") + o.getString("name") + "?")
                             .setPositiveButton(if (english) "Delete" else "Borrar") { _, _ -> items.remove(i); save(items); render() }
@@ -680,18 +748,20 @@ class MainActivity : ComponentActivity() {
     private fun offFood(p: JSONObject): Food {
         val n = p.optJSONObject("nutriments") ?: JSONObject()
         val detail = listOf(p.optString("brands"), p.optString("categories").substringBefore(",")).filter { it.isNotBlank() }.joinToString(" · ")
-        return Food(p.optString("product_name"), OFF.map { k -> n.optDouble(k).takeUnless { it.isNaN() } }, false, detail)
+        return Food(p.optString("product_name"), OFF.map { k -> n.optDouble(k).takeUnless { it.isNaN() } }, false, detail,
+            p.optDouble("serving_quantity").takeIf { it > 0 })
     }
 
     private fun usdaFood(p: JSONObject): Food {
         val a = p.getJSONArray("foodNutrients")
         val n = (0 until a.length()).map { a.getJSONObject(it) }.filter { it.has("value") }
             .associate { it.optString("nutrientNumber") to it.getDouble("value") }
-        return Food(p.getString("description"), USDA.map { ids -> ids.firstNotNullOfOrNull { n[it] } }, false, p.optString("foodCategory"))
+        return Food(p.getString("description"), USDA.map { ids -> ids.firstNotNullOfOrNull { n[it] } }, false, p.optString("foodCategory"),
+            p.optDouble("servingSize").takeIf { it > 0 })
     }
 
     private fun byBarcode(code: String) = background({
-        val r = get("https://world.openfoodfacts.org/api/v2/product/${URLEncoder.encode(code, "UTF-8")}.json?fields=product_name,brands,categories,nutriments")
+        val r = get("https://world.openfoodfacts.org/api/v2/product/${URLEncoder.encode(code, "UTF-8")}.json?fields=product_name,brands,categories,nutriments,serving_quantity")
         if (r.optInt("status") != 1) error("Producto no encontrado; fotografía la etiqueta")
         offFood(r.getJSONObject("product"))
     }, ::edit)
@@ -724,7 +794,8 @@ class MainActivity : ComponentActivity() {
         val lines = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}"), "").lines()
         val words = listOf("energia|calorias", "azucar", "fibra", "proteina", "carbono|h\\. ?de ?c|carbohidrato", "grasas? total|lipidos")
         val number = Regex("\\d+([.,]\\d+)?")
-        return Food("", words.map { w ->
+        val portion = Regex("porcion.*?(\\d+([.,]\\d+)?)\\s*(g|ml)\\b").find(lines.joinToString("\n"))?.groupValues?.get(1)?.let(::num)
+        return Food(serving = portion, name = "", values = words.map { w ->
             val key = Regex(w)
             lines.firstNotNullOfOrNull { line ->
                 key.find(line)?.let { m -> number.find(line.substring(m.range.last + 1))?.value?.let(::num) }
