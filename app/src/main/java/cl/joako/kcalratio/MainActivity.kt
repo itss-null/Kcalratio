@@ -74,7 +74,8 @@ private val STYLES = listOf(
 
 private val EN = mapOf("Colaboradores" to "Contributors", "Donación voluntaria" to "Voluntary donation", "Ir a Ko-fi" to "Go to Ko-fi",
     "Quienes donen se mostrarán como colaboradores en GitHub y en la página Colaboradores de la app. Escribe en el mensaje de Ko-fi el nombre con el que quieres aparecer." to "Donors will be listed as supporters on GitHub and in the app's Contributors page. Write the name you want shown in your Ko-fi message.",
-    "Acepto aparecer como colaborador de la app" to "I agree to be listed as a supporter of the app",
+    "Acepto aparecer como colaborador de la app (opcional)" to "I agree to be listed as a supporter of the app (optional)",
+    "Si quieres aparecer como colaborador, marca la casilla y ESCRIBE TU NOMBRE O TU USUARIO DE GITHUB en el mensaje de Ko-fi. Sin eso no podemos agregarte. Es opcional: también puedes donar de forma anónima." to "To be listed as a supporter, tick the box and WRITE YOUR NAME OR GITHUB USERNAME in your Ko-fi message. Without it we can't add you. Optional: you can also donate anonymously.",
     "Código" to "Code", "Apoyan el proyecto" to "Supporters", "Todavía no hay nadie" to "Nobody yet", "No se pudo abrir el enlace" to "Could not open the link", "Progreso" to "Progress", "Tu peso" to "Your weight", "Tu altura" to "Your height", "Peso objetivo" to "Target weight",
     "Definir" to "Cut", "Mantener" to "Maintain", "Volumen" to "Bulk", "Peso por mes" to "Weight by month", "Sin registros todavía" to "No records yet",
     "GUARDAR PROGRESO" to "SAVE PROGRESS", "CALCULAR MACROS (calorías + proteína)" to "CALCULATE MACROS (calories + protein)",
@@ -542,16 +543,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun donate() {
-        val accept = CheckBox(this).apply { text = tr("Acepto aparecer como colaborador de la app") }
+        val accept = CheckBox(this).apply { text = tr("Acepto aparecer como colaborador de la app (opcional)") }
         val box = LinearLayout(this).apply { setPadding(dp(20), 0, dp(20), 0); addView(accept) }
-        val dialog = AlertDialog.Builder(this).setTitle(tr("Donación voluntaria"))
-            .setMessage(tr("Quienes donen se mostrarán como colaboradores en GitHub y en la página Colaboradores de la app. Escribe en el mensaje de Ko-fi el nombre con el que quieres aparecer."))
+        AlertDialog.Builder(this).setTitle(tr("Donación voluntaria"))
+            .setMessage(tr("Si quieres aparecer como colaborador, marca la casilla y ESCRIBE TU NOMBRE O TU USUARIO DE GITHUB en el mensaje de Ko-fi. Sin eso no podemos agregarte. Es opcional: también puedes donar de forma anónima."))
             .setView(box)
             .setPositiveButton(tr("Continuar")) { _, _ -> openLink("https://ko-fi.com/eljuako") }
             .setNegativeButton(android.R.string.cancel, null).show()
-        val next = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-        next.isEnabled = false
-        accept.setOnCheckedChangeListener { _, checked -> next.isEnabled = checked }
     }
 
     /** Lee GitHub cada vez que se abre; sin internet muestra la última lista guardada. */
