@@ -59,21 +59,46 @@ private var INK = 0
 private var TRACK = 0
 private var CARD = 0
 
-private class Style(val name: String, val accent: String, val sky: List<String> = emptyList(), val glow: Boolean = false)
-private val STYLES = listOf(
-    Style("Azul", "#0066EE"), Style("Verde", "#1E9E5A"), Style("Morado", "#7C4DFF"),
-    Style("Atardecer", "#F2664B", listOf("#4B2A7B", "#D9486E", "#FF9F45")),
-    Style("Océano", "#0097A7", listOf("#0B3C8C", "#0097A7", "#5EE7C8")),
-    Style("Aurora", "#12B886", listOf("#3B1E8F", "#0CA678", "#94F5A8")),
-    Style("Galaxia", "#8B5CF6", listOf("#0F0C45", "#5B21B6", "#DB2777")),
+internal class Style(val name: String, val accent: String, val sky: List<String> = emptyList(), val glow: Boolean = false)
+internal val STYLES = listOf(
+    Style("Rojo", "#D93636"),
+    Style("Naranja", "#E8710A"),
+    Style("Amarillo", "#B88A00"),
+    Style("Verde", "#1E9E5A"),
+    Style("Turquesa", "#0A9396"),
+    Style("Azul", "#0066EE"),
+    Style("Índigo", "#4F46E5"),
+    Style("Morado", "#7C4DFF"),
+    Style("Rosa", "#D6336C"),
+    Style("Café", "#8D6346"),
+    Style("Grafito", "#5F6B7A"),
     Style("Lava", "#E8440C", listOf("#5C0A0A", "#D9330B", "#FFB000")),
-    Style("Cereza", "#D6246E", listOf("#6D0F3F", "#E0407B", "#FFB3C7")),
-    Style("Lavanda", "#7E67D8", listOf("#8EC5FC", "#B79CF0", "#F5C3E8")),
-    Style("Menta", "#0E9F8E", listOf("#11998E", "#38EF7D", "#D4FC79")),
+    Style("Atardecer", "#F2664B", listOf("#4B2A7B", "#D9486E", "#FF9F45")),
+    Style("Durazno", "#E8774D", listOf("#FF7E5F", "#FEB47B", "#FFE0B2")),
     Style("Dorado", "#C98A00", listOf("#7A4A00", "#E0A100", "#FFE58A")),
-    Style("Neón", "#E0249A", listOf("#12002F", "#E0249A", "#00E5FF"), glow = true))
+    Style("Menta", "#0E9F8E", listOf("#11998E", "#38EF7D", "#D4FC79")),
+    Style("Bosque", "#2F8F4E", listOf("#0B3D20", "#2F8F4E", "#A8D08D")),
+    Style("Aurora", "#12B886", listOf("#3B1E8F", "#0CA678", "#94F5A8")),
+    Style("Océano", "#0097A7", listOf("#0B3C8C", "#0097A7", "#5EE7C8")),
+    Style("Cielo", "#2B8FE0", listOf("#1E3C72", "#2B8FE0", "#B3E5FC")),
+    Style("Galaxia", "#8B5CF6", listOf("#0F0C45", "#5B21B6", "#DB2777")),
+    Style("Lavanda", "#7E67D8", listOf("#8EC5FC", "#B79CF0", "#F5C3E8")),
+    Style("Neón", "#E0249A", listOf("#12002F", "#E0249A", "#00E5FF"), glow = true),
+    Style("Chicle", "#E64BA0", listOf("#A044FF", "#FF6EC4", "#FFD1FF")),
+    Style("Cereza", "#D6246E", listOf("#6D0F3F", "#E0407B", "#FFB3C7")),
+    Style("Carbón", "#6B7280", listOf("#000000", "#434343", "#9CA3AF")))
 
-private val EN = mapOf("Más tarde" to "Later", "★  Mis alimentos" to "★  My foods", "Mis alimentos" to "My foods", "Aún no has creado alimentos" to "No foods yet", "Mantén presionado para borrar" to "Long press to delete",
+private val OLD_STYLES = listOf("Azul", "Verde", "Morado", "Atardecer", "Océano", "Aurora", "Galaxia", "Lava", "Cereza", "Lavanda", "Menta", "Dorado", "Neón")
+
+internal fun styleOf(prefs: android.content.SharedPreferences): Style {
+    val name = prefs.getString("styleName", null) ?: OLD_STYLES.getOrElse(prefs.getInt("style", 0)) { "Azul" }
+    return STYLES.firstOrNull { it.name == name } ?: STYLES.first { it.name == "Azul" }
+}
+
+private val EN = mapOf("⌕  Buscar" to "⌕  Search", "Claro / Oscuro" to "Light / Dark", "Nuevo" to "New", "Guardar alimento en Mis alimentos" to "Save to My foods",
+    "Modificar cantidad" to "Edit amount", "GUARDAR CAMBIO" to "SAVE CHANGE", "Tú solo pones CALORÍAS y PROTEÍNA; el resto se calcula según tu objetivo:" to "You only enter CALORIES and PROTEIN; the rest is calculated for your goal:",
+    "Rojo" to "Red", "Naranja" to "Orange", "Amarillo" to "Yellow", "Turquesa" to "Teal", "Índigo" to "Indigo", "Rosa" to "Pink", "Café" to "Brown", "Grafito" to "Graphite",
+    "Durazno" to "Peach", "Bosque" to "Forest", "Cielo" to "Sky", "Chicle" to "Bubblegum", "Carbón" to "Charcoal", "Más tarde" to "Later", "★  Mis alimentos" to "★  My foods", "Mis alimentos" to "My foods", "Aún no has creado alimentos" to "No foods yet", "Mantén presionado para borrar" to "Long press to delete",
     "Mis datos" to "My data", "Agua" to "Water", "Nueva actualización" to "New update", "Actualizar" to "Update", "Buscar en USDA (alimentos generales)" to "Search USDA (generic foods)",
     "Se recomienda configurarla para buscar alimentos generales." to "Recommended to search generic foods.", "Obtener clave gratis: api.data.gov/signup ↗" to "Get a free key: api.data.gov/signup ↗", "Colaboradores" to "Contributors", "Donación voluntaria" to "Voluntary donation", "Ir a Ko-fi" to "Go to Ko-fi",
     "Quienes donen se mostrarán como colaboradores en GitHub y en la página Colaboradores de la app. Escribe en el mensaje de Ko-fi el nombre con el que quieres aparecer." to "Donors will be listed as supporters on GitHub and in the app's Contributors page. Write the name you want shown in your Ko-fi message.",
@@ -101,7 +126,7 @@ class MainActivity : ComponentActivity() {
     private var day: LocalDate = LocalDate.now()
     private var followToday = true
     private val dark get() = prefs.getBoolean("dark", false)
-    private val style get() = STYLES[prefs.getInt("style", 0).coerceIn(STYLES.indices)]
+    private val style get() = styleOf(prefs)
     private val photo by lazy { File(cacheDir, "label.jpg") }
     private val photoUri: Uri by lazy { FileProvider.getUriForFile(this, "$packageName.files", photo) }
 
@@ -134,6 +159,7 @@ class MainActivity : ComponentActivity() {
             centered(t, 16f, BLUE, true).apply { setPadding(0, dp(18), 0, dp(18)); setOnClickListener { action() } },
             LinearLayout.LayoutParams(0, -2, 1f))
         tab("▥  Escanear") { quick(); startScan() }
+        tab("⌕  Buscar") { quick(); addScreen(meal, true) }
         tab("✎  Manual") { quick(); edit(Food("", List(6) { null })) }
         footer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; background = rounded(CARD, 30); elevation = dp(10).toFloat(); visibility = View.GONE
@@ -156,7 +182,7 @@ class MainActivity : ComponentActivity() {
             "contributors" -> contributorsScreen()
             "settings" -> settings()
             "appearance" -> appearance()
-            "themes" -> themes()
+            "language" -> languageScreen()
             "usda" -> usdaScreen()
         }
     }
@@ -312,7 +338,7 @@ class MainActivity : ComponentActivity() {
         when (screen) {
             "edit", "mine" -> addScreen(meal)
             "progressEdit" -> progressScreen()
-            "appearance", "themes", "usda", "goals", "progress", "contributors" -> settings()
+            "appearance", "language", "usda", "goals", "progress", "contributors" -> settings()
             "intro" -> { val n = prefs.getInt("introStep", 0); if (n == 0) finish() else intro(n - 1, false) }
             else -> render()
         }
@@ -347,6 +373,8 @@ class MainActivity : ComponentActivity() {
             box.addView(text(n, 13f, Color.GRAY))
             box.input("Sin dato", prefs.getString("goal_${KEYS[i]}", "")!!, true)
         }
+        box.addView(text("Tú solo pones CALORÍAS y PROTEÍNA; el resto se calcula según tu objetivo:", 14f, INK, true))
+        box.addView(text(listOf("Definir", "Mantener", "Volumen")[aim], 14f, BLUE, true))
         box.action("CALCULAR MACROS (calorías + proteína)") { ratio(fields) }
         return {
             val e = prefs.edit(); KEYS.forEachIndexed { i, k -> e.putString("goal_$k", fields[i].text.toString()) }; e.apply()
@@ -377,25 +405,33 @@ class MainActivity : ComponentActivity() {
         return { prefs.edit().putFloat("height", height!!.value).apply(); saveWeight(weight!!.value) }
     }
 
-    private fun aimFields(): () -> Unit {
+    private fun aimFields(withGoal: Boolean = true, withTarget: Boolean = true): () -> Unit {
         var chosen = aim
         val tiles = mutableListOf<LinearLayout>()
         fun paintTiles() = tiles.forEachIndexed { i, t ->
             t.background = rounded(CARD, 20).apply { if (i == chosen) setStroke(dp(3), BLUE) }
         }
-        listOf("🔥" to "Definir", "⚖" to "Mantener", "💪" to "Volumen").forEachIndexed { i, (icon, title) ->
-            val tile = LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(18))
-                addView(text(icon, 36f)); addView(text(title, 20f, INK, true).apply { setPadding(dp(18), 0, 0, 0) })
-                setOnClickListener { chosen = i; paintTiles() }
+        if (withGoal) {
+            val row = LinearLayout(this)
+            listOf("🔥" to "Definir", "⚖" to "Mantener", "💪" to "Volumen").forEachIndexed { i, (icon, title) ->
+                val tile = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; setPadding(0, dp(14), 0, dp(14))
+                    addView(centered(icon, 30f)); addView(centered(title, 15f, INK, true))
+                    setOnClickListener { chosen = i; paintTiles() }
+                }
+                tiles.add(tile)
+                row.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), 0, dp(4), dp(10)) })
             }
-            tiles.add(tile)
-            list.addView(tile, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+            list.addView(row)
+            paintTiles()
         }
-        paintTiles()
         var target: Dial? = null
-        card().apply { target = dial(this, "Peso objetivo", prefs.getFloat("target", prefs.getFloat("weight", 70f)), 30f, 250f, 0.5f, "kg") }
-        return { prefs.edit().putInt("aim", chosen).putFloat("target", target!!.value).apply() }
+        if (withTarget) card().apply { target = dial(this, "Peso objetivo", prefs.getFloat("target", prefs.getFloat("weight", 70f)), 30f, 250f, 0.5f, "kg") }
+        return {
+            val e = prefs.edit().putInt("aim", chosen)
+            target?.let { e.putFloat("target", it.value) }
+            e.apply()
+        }
     }
 
     private fun chart(box: LinearLayout) {
@@ -410,21 +446,38 @@ class MainActivity : ComponentActivity() {
         open("progress", "Progreso")
         card().apply { addView(text("Peso por mes", 18f, INK, true)); chart(this) }
         card().apply {
-            val head = LinearLayout(context)
-            head.addView(text("Mis datos", 18f, INK, true), LinearLayout.LayoutParams(0, -2, 1f))
-            head.addView(text("✏️", 22f).apply { setPadding(dp(16), 0, 0, 0); setOnClickListener { progressEdit() } })
-            addView(head)
+            addView(text("Mis datos", 18f, INK, true))
             fun value(k: String, unit: String) = if (prefs.contains(k)) "%.1f %s".format(prefs.getFloat(k, 0f), unit) else "—"
             listOf("Tu altura" to value("height", "cm"), "Tu peso" to value("weight", "kg"), "Peso objetivo" to value("target", "kg"),
-                "Tu objetivo" to tr(listOf("Definir", "Mantener", "Volumen")[aim])).forEach { (k, v) -> addView(text("${tr(k)}: $v", 16f)) }
+                "Tu objetivo" to tr(listOf("Definir", "Mantener", "Volumen")[aim])).forEachIndexed { i, (k, v) ->
+                val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+                line.addView(text("${tr(k)}: $v", 16f), LinearLayout.LayoutParams(0, -2, 1f))
+                line.addView(text("✏️", 20f).apply { setPadding(dp(16), dp(10), dp(4), dp(10)); setOnClickListener { progressEdit(i) } })
+                addView(line)
+            }
         }
     }
 
-    private fun progressEdit() {
+    private fun progressEdit(which: Int) {
         open("progressEdit", "Progreso")
-        val body = bodyFields()
-        val goalAim = aimFields()
-        card().apply { action("GUARDAR PROGRESO") { goalAim(); body(); progressScreen() } }
+        var dial: Dial? = null
+        var store: () -> Unit = {}
+        when (which) {
+            0 -> card().apply { dial = dial(this, "Tu altura", prefs.getFloat("height", 170f), 120f, 220f, 1f, "cm") }
+            1 -> card().apply { dial = dial(this, "Tu peso", prefs.getFloat("weight", 70f), 30f, 250f, 0.5f, "kg") }
+            2 -> store = aimFields(withGoal = false)
+            else -> store = aimFields(withTarget = false)
+        }
+        card().apply {
+            action("GUARDAR PROGRESO") {
+                when (which) {
+                    0 -> prefs.edit().putFloat("height", dial!!.value).apply()
+                    1 -> saveWeight(dial!!.value)
+                    else -> store()
+                }
+                progressScreen()
+            }
+        }
     }
 
     private fun mine() = JSONArray(prefs.getString("myfoods", "[]"))
@@ -441,12 +494,13 @@ class MainActivity : ComponentActivity() {
 
     private fun mineScreen() {
         open("mine", "Mis alimentos")
+        tabs(listOf("Nuevo", "Mis alimentos"), 1) { edit(Food("", List(6) { null })) }
         val foods = mine()
         if (foods.length() == 0) list.addView(text("Aún no has creado alimentos", 14f, Color.GRAY))
         for (i in 0 until foods.length()) {
             val o = foods.getJSONObject(i)
             card().apply {
-                addView(text(o.getString("name"), 17f, INK, true))
+                addView(text("🍳  " + o.getString("name"), 17f, INK, true))
                 addView(text("Mantén presionado para borrar", 12f, Color.GRAY))
                 setOnClickListener {
                     edit(Food(o.getString("name"), KEYS.map { k -> o.optDouble(k).takeUnless { it.isNaN() } }, true, "", o.optDouble("serving").takeIf { it > 0 }))
@@ -485,6 +539,30 @@ class MainActivity : ComponentActivity() {
             paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(2).toFloat()
             paint.strokeJoin = Paint.Join.ROUND; paint.color = if (full) INK else Color.GRAY
             c.drawPath(shape(dp(3).toFloat(), 0f), paint)
+        }
+    }
+
+    /** Cambia la cantidad y ajusta los nutrientes en proporción. */
+    private fun amountScreen(index: Int) {
+        val items = log()
+        val o = items.getJSONObject(index)
+        val byPortion = o.has("portions")
+        val old = o.getDouble(if (byPortion) "portions" else "grams")
+        open("amount", "Modificar cantidad")
+        card().apply {
+            addView(text(o.getString("name"), 18f, INK, true))
+            addView(text(if (byPortion) "porción" else o.optString("unit", "g"), 14f, Color.GRAY))
+            val field = input("Cantidad", old.toString(), true)
+            action("GUARDAR CAMBIO") {
+                val new = num(field.text.toString())
+                if (new == null || new <= 0) toast("Falta la cantidad")
+                else {
+                    val factor = new / old
+                    (KEYS + "grams").forEach { k -> o.put(k, o.optDouble(k, 0.0) * factor) }
+                    if (byPortion) o.put("portions", new)
+                    save(items); render()
+                }
+            }
         }
     }
 
@@ -568,7 +646,7 @@ class MainActivity : ComponentActivity() {
         val kcal = num(fields[0].text.toString())
         val protein = num(fields[3].text.toString())
         if (kcal == null || protein == null) return toast("Escribe calorías y proteína")
-        val fat = kcal * (if (aim == 1) 0.30 else 0.25) / 9
+        val fat = kcal * listOf(0.25, 0.30, 0.22)[aim] / 9
         val carbs = (kcal - protein * 4 - fat * 9) / 4
         if (carbs < 0) return toast("Demasiada proteína para esas calorías")
         fields[1].setText(fmt(kcal * 0.10 / 4))
@@ -615,11 +693,14 @@ class MainActivity : ComponentActivity() {
                     if (t == style) setStroke(dp(3), INK)
                 }
                 contentDescription = t.name
-                setOnClickListener { prefs.edit().putInt("style", i).apply(); recreate() }
+                setOnClickListener { prefs.edit().putString("styleName", t.name).apply(); recreate() }
             }
             row.addView(dot, LinearLayout.LayoutParams(dp(52), dp(52)).apply { setMargins(dp(4), dp(8), dp(4), dp(4)) })
         }
-        addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+        addView(HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = true; isScrollbarFadingEnabled = false; scrollBarSize = dp(4)
+            setPadding(0, 0, 0, dp(10)); addView(row)
+        })
         }
     }
 
@@ -632,9 +713,10 @@ class MainActivity : ComponentActivity() {
         lift(footer)
         (list.parent as ScrollView).scrollTo(0, 0)
         var store: () -> Unit = {}
-        list.addView(centered(listOf("🥑", "📏", "🎯", "🍽", "🔑")[step], 64f))
-        list.addView(centered(listOf("Bienvenido a KcalRatio", "Sobre ti", "Tu objetivo", "Tus metas", "Clave USDA")[step], 28f, INK, true))
-        list.addView(centered(listOf("Tu registro de comidas, libre y en tu teléfono.", "Desliza para ajustar. Opcional.", "Opcional.", "Opcional. Puedes cambiarlas después.", "Opcional. Solo para buscar en USDA.")[step], 15f, Color.GRAY).apply { setPadding(0, 0, 0, dp(20)) })
+        val compact = step == 2
+        list.addView(centered(listOf("🥑", "📏", "🎯", "🍽", "🔑")[step], if (compact) 34f else 64f))
+        list.addView(centered(listOf("Bienvenido a KcalRatio", "Sobre ti", "Tu objetivo", "Tus metas", "Clave USDA")[step], if (compact) 22f else 28f, INK, true))
+        list.addView(centered(listOf("Tu registro de comidas, libre y en tu teléfono.", "Desliza para ajustar. Opcional.", "Opcional.", "Opcional. Puedes cambiarlas después.", "Opcional. Solo para buscar en USDA.")[step], 15f, Color.GRAY).apply { setPadding(0, 0, 0, dp(if (compact) 6 else 20)) })
         when (step) {
             0 -> { appearanceOptions(); themeStrip(); languageOptions() }
             1 -> store = bodyFields()
@@ -672,7 +754,7 @@ class MainActivity : ComponentActivity() {
         }
         entry("Mis metas", "") { goalsScreen() }
         entry("Apariencia", if (dark) "Oscura" else "Clara") { appearance() }
-        entry("Temas", style.name) { themes() }
+        entry("Idioma", if (english) "English" else "Español") { languageScreen() }
         entry("Clave USDA", if (prefs.getString("key", "").isNullOrBlank()) "Sin configurar" else "Guardada") { usdaScreen() }
         entry("Colaboradores", "") { contributorsScreen() }
         socialRow()
@@ -745,14 +827,30 @@ class MainActivity : ComponentActivity() {
         setOnClickListener { go() }
     }
 
+    private fun tabs(names: List<String>, current: Int, pick: (Int) -> Unit) {
+        val row = LinearLayout(this)
+        names.forEachIndexed { i, n ->
+            row.addView(centered(n, 15f, if (i == current) Color.WHITE else INK, true).apply {
+                setPadding(0, dp(12), 0, dp(12)); background = rounded(if (i == current) BLUE else CARD, 24)
+                setOnClickListener { if (i != current) pick(i) }
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), 0, dp(4), dp(12)) })
+        }
+        list.addView(row)
+    }
+
     private fun appearance() {
         open("appearance", "Apariencia")
-        appearanceOptions()
+        val tab = prefs.getInt("appTab", 0)
+        tabs(listOf("Claro / Oscuro", "Temas"), tab) { prefs.edit().putInt("appTab", it).apply(); appearance() }
+        if (tab == 0) appearanceOptions() else themes()
+    }
+
+    private fun languageScreen() {
+        open("language", "Idioma")
         languageOptions()
     }
 
     private fun themes() {
-        open("themes", "Temas")
         listOf("Colores sólidos" to true, "Degradados" to false).forEach { (title, solid) ->
             list.addView(text(title, 18f, INK, true))
             STYLES.forEachIndexed { i, t -> if (t.sky.isEmpty() == solid) preview(i, t) }
@@ -770,7 +868,7 @@ class MainActivity : ComponentActivity() {
                 cornerRadius = dp(16).toFloat()
                 setStroke(dp(if (t == style) 3 else 1), if (t == style) accent else TRACK)
             }
-            setOnClickListener { prefs.edit().putInt("style", index).apply(); recreate() }
+            setOnClickListener { prefs.edit().putString("styleName", t.name).apply(); recreate() }
         }
         box.addView(text((if (t == style) "✓  " else "") + tr(t.name), 16f, INK, true))
         val mini = LinearLayout(this).apply {
@@ -800,14 +898,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun addScreen(target: String) {
+    private fun addScreen(target: String, onlySearch: Boolean = false) {
         meal = target
         open("add", tr(target))
-        card().apply {
+        if (!onlySearch) card().apply {
             action("▥  Escanear código de barras") { startScan() }
             action("◉  Fotografiar etiqueta") { permission.launch(Manifest.permission.CAMERA) }
             action("✎  Ingresar a mano") { edit(Food("", List(6) { null })) }
-            action("★  Mis alimentos") { mineScreen() }
         }
         var query: EditText? = null
         var results: LinearLayout? = null
@@ -852,11 +949,12 @@ class MainActivity : ComponentActivity() {
     /** Datos de bases externas: solo lectura. Alimentos propios (a mano o foto): editables. */
     private fun edit(f: Food) {
         open("edit", "Alimento")
+        if (f.editable) tabs(listOf("Nuevo", "Mis alimentos"), 0) { mineScreen() }
         var unit = "g"
         var name: EditText? = null
         card().apply {
             background = rounded(ColorUtils.blendARGB(CARD, BLUE, 0.2f))
-            addView(centered("🍽", 48f))
+            addView(centered(if (f.editable) "🍳" else "🍽", 48f))
             if (f.editable) name = input("Nombre del alimento", f.name)
             else addView(centered(f.name.ifBlank { "Producto sin nombre" }, 22f, INK, true))
             addView(centered(f.detail.ifBlank { if (f.editable) "Alimento propio" else "Sin categoría" }, 15f, Color.GRAY))
@@ -969,6 +1067,8 @@ class MainActivity : ComponentActivity() {
         addRow.background = rounded(BLUE, 28)
         addRow.addView(add, LinearLayout.LayoutParams(0, -2, 1f))
         addRow.addView(arrow, LinearLayout.LayoutParams(dp(64), -1))
+        val keep = CheckBox(this).apply { text = tr("Guardar alimento en Mis alimentos") }
+        if (f.editable) footer.addView(keep)
         footer.addView(meals)
         footer.addView(addRow)
 
@@ -981,7 +1081,7 @@ class MainActivity : ComponentActivity() {
                 val o = JSONObject().put("name", label).put("grams", q).put("unit", unit).put("meal", meal)
                 if (portion) o.put("portions", num(amount.text.toString()))
                 KEYS.forEachIndexed { i, k -> o.put(k, (per100(i) ?: 0.0) * q / 100) }
-                if (f.editable) saveMine(label, List(KEYS.size) { per100(it) }, if (portion) num(size.text.toString()) else f.serving)
+                if (keep.isChecked) saveMine(label, List(KEYS.size) { per100(it) }, if (portion) num(size.text.toString()) else f.serving)
                 save(log().put(o)); render()
             }
         }
@@ -1034,19 +1134,24 @@ class MainActivity : ComponentActivity() {
             addView(text("${tr(m)}   ·   ${fmt(mine.sumOf { all[it].optDouble("kcal", 0.0) })} kcal", 17f, INK, true))
             for (i in mine) {
                 val o = all[i]
-                addView(text("${o.getString("name")}\n${if (o.has("portions")) "${o.getDouble("portions")} ${tr("porción")} · " else ""}${o.getDouble("grams")} ${o.optString("unit", "g")}  ·  ${fmt(o.optDouble("kcal", 0.0))} kcal", 14f).apply {
+                addView(View(context).apply { setBackgroundColor(TRACK) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(6); bottomMargin = dp(6) })
+                val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+                line.addView(text("${o.getString("name")}\n${if (o.has("portions")) "${o.getDouble("portions")} ${tr("porción")} · " else ""}${o.getDouble("grams")} ${o.optString("unit", "g")}  ·  ${fmt(o.optDouble("kcal", 0.0))} kcal", 14f).apply {
                     setOnClickListener {
                         AlertDialog.Builder(context).setMessage((if (english) "Delete " else "¿Borrar ") + o.getString("name") + "?")
                             .setPositiveButton(if (english) "Delete" else "Borrar") { _, _ -> items.remove(i); save(items); render() }
                             .setNegativeButton(android.R.string.cancel, null).show()
                     }
-                })
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                line.addView(text("✏️", 20f).apply { setPadding(dp(16), dp(10), dp(4), dp(10)); setOnClickListener { amountScreen(i) } })
+                addView(line)
             }
             addView(text("＋ AGREGAR ALIMENTO", 14f, BLUE, true).apply {
                 setPadding(0, dp(12), 0, dp(4)); setOnClickListener { addScreen(m) }
             })
         }
         waterCard()
+        Widgets.refresh(this)
         list.addView(text("Datos: Open Food Facts (ODbL) y USDA FoodData Central", 11f, Color.GRAY))
     }
 
