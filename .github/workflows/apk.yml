@@ -23,7 +23,6 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > release.p12; fi
           gradle assembleDebug
       - name: Publicar version nueva
-        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
           SIGNED: ${{ secrets.KEYSTORE_B64 != '' }}
