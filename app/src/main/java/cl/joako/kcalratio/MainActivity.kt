@@ -73,7 +73,7 @@ private val STYLES = listOf(
     Style("Dorado", "#C98A00", listOf("#7A4A00", "#E0A100", "#FFE58A")),
     Style("Neón", "#E0249A", listOf("#12002F", "#E0249A", "#00E5FF"), glow = true))
 
-private val EN = mapOf("★  Mis alimentos" to "★  My foods", "Mis alimentos" to "My foods", "Aún no has creado alimentos" to "No foods yet", "Mantén presionado para borrar" to "Long press to delete",
+private val EN = mapOf("Más tarde" to "Later", "★  Mis alimentos" to "★  My foods", "Mis alimentos" to "My foods", "Aún no has creado alimentos" to "No foods yet", "Mantén presionado para borrar" to "Long press to delete",
     "Mis datos" to "My data", "Agua" to "Water", "Nueva actualización" to "New update", "Actualizar" to "Update", "Buscar en USDA (alimentos generales)" to "Search USDA (generic foods)",
     "Se recomienda configurarla para buscar alimentos generales." to "Recommended to search generic foods.", "Obtener clave gratis: api.data.gov/signup ↗" to "Get a free key: api.data.gov/signup ↗", "Colaboradores" to "Contributors", "Donación voluntaria" to "Voluntary donation", "Ir a Ko-fi" to "Go to Ko-fi",
     "Quienes donen se mostrarán como colaboradores en GitHub y en la página Colaboradores de la app. Escribe en el mensaje de Ko-fi el nombre con el que quieres aparecer." to "Donors will be listed as supporters on GitHub and in the app's Contributors page. Write the name you want shown in your Ko-fi message.",
@@ -527,6 +527,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Descarga la APK y abre el instalador; Android pide confirmación. */
+    private fun install(url: String) {
+        if (!url.endsWith(".apk")) return openLink(url)
+        background({
+            val file = File(cacheDir, "update.apk")
+            val c = URL(url).openConnection() as HttpURLConnection
+            c.connectTimeout = 15000; c.readTimeout = 60000
+            try {
+                if (c.responseCode != 200) error("Servidor respondió ${c.responseCode}")
+                c.inputStream.use { input -> file.outputStream().use { input.copyTo(it) } }
+            } finally { c.disconnect() }
+            file
+        }) { file ->
+            val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+            runCatching {
+                startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            }.onFailure { openLink(url) }
+        }
+    }
+
     private fun updateDialog(version: String, r: JSONObject) {
         val page = r.getString("html_url")
         val apk = r.optJSONArray("assets")?.optJSONObject(0)?.optString("browser_download_url") ?: page
@@ -538,8 +559,8 @@ class MainActivity : ComponentActivity() {
             addView(text(notes))
         }
         AlertDialog.Builder(this).setTitle(tr("Nueva actualización")).setView(ScrollView(this).apply { addView(box) })
-            .setPositiveButton(tr("Actualizar")) { _, _ -> openLink(apk) }
-            .setNegativeButton(android.R.string.cancel, null).show()
+            .setPositiveButton(tr("Actualizar")) { _, _ -> install(apk) }
+            .setNegativeButton(tr("Más tarde"), null).show()
     }
 
     /** Reparte las calorías restantes según el objetivo, a partir de calorías y proteína. */
