@@ -72,7 +72,7 @@ open class Widgets(private val kind: Int) : AppWidgetProvider() {
                     text("%.0f".format(now) + (g?.let { " / %.0f".format(it) } ?: ""), right, y, 24f, Paint.Align.RIGHT)
                     paint.color = track
                     canvas.drawRoundRect(RectF(left, y + 10, right, y + 22), 6f, 6f, paint)
-                    paint.color = accent
+                    paint.color = if (g == null || now <= g) accent else if (key == "sugar") Color.rgb(220, 55, 55) else Color.rgb(245, 180, 0)
                     val part = if (g == null) 0f else (now / g).toFloat().coerceIn(0f, 1f)
                     if (part > 0) canvas.drawRoundRect(RectF(left, y + 10, left + (right - left) * part, y + 22), 6f, 6f, paint)
                 }
@@ -83,7 +83,7 @@ open class Widgets(private val kind: Int) : AppWidgetProvider() {
                 val box = RectF(40f, 40f, 280f, 280f)
                 paint.style = Paint.Style.STROKE; paint.strokeWidth = 24f; paint.color = track
                 canvas.drawOval(box, paint)
-                paint.color = accent; paint.strokeCap = Paint.Cap.ROUND
+                paint.color = if (g != null && now > g) Color.rgb(245, 180, 0) else accent; paint.strokeCap = Paint.Cap.ROUND
                 if (g != null && now > 0) canvas.drawArc(box, -90f, (360 * now / g).toFloat().coerceAtMost(360f), false, paint)
                 text("%.0f".format(if (g == null) now else g - now), 160f, 170f, 56f, Paint.Align.CENTER)
                 text(if (g == null) (if (en) "eaten" else "consumidas") else (if (en) "left" else "restantes"), 160f, 208f, 24f, Paint.Align.CENTER)

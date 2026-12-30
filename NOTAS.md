@@ -1,7 +1,19 @@
 ## es
-- Botón verde de actualización junto a Ajustes cuando hay una versión nueva
-- Nueva pantalla de actualización con las novedades
+- Hora opcional en cada comida
+- Calendario por mes
+- Exportar e importar tus datos (compatible con Drive)
+- Historial de alimentos
+- Detalle, mover y eliminar comidas, con selección múltiple
+- Barras en rojo o amarillo al pasarte
+- Búsqueda con reintentos y resultados de USDA en español
+- Vista previa de widgets y arreglo en la bienvenida
 
 ## en
-- Green update button next to Settings when a new version is available
-- New update screen with patch notes
+- Optional time for each food
+- Monthly calendar
+- Export and import your data (works with Drive)
+- Food history
+- Food details, move and delete, with multi-select
+- Red or yellow bars when you go over
+- Search retries and translated USDA results
+- Widget previews and welcome screen fix

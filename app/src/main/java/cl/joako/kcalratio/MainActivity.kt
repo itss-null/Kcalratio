@@ -2,6 +2,8 @@ package cl.joako.kcalratio
 
 import android.Manifest
 import android.app.AlertDialog
+import android.app.TimePickerDialog
+import android.app.DatePickerDialog
 import android.content.pm.ActivityInfo
 import androidx.activity.OnBackPressedCallback
 import java.util.Locale
@@ -55,6 +57,8 @@ private val USDA = listOf(listOf("208", "958", "957"), listOf("269", "269.3"), l
 
 private val MEALS = listOf("Desayuno", "Almuerzo", "Cena", "Snacks")
 private val GREEN = Color.rgb(30, 170, 90)
+private val RED = Color.rgb(220, 55, 55)
+private val YELLOW = Color.rgb(245, 180, 0)
 private var BLUE = 0
 private var INK = 0
 private var TRACK = 0
@@ -96,7 +100,11 @@ internal fun styleOf(prefs: android.content.SharedPreferences): Style {
     return STYLES.firstOrNull { it.name == name } ?: STYLES.first { it.name == "Azul" }
 }
 
-private val EN = mapOf("Actualización disponible" to "Update available", "NOVEDADES" to "WHAT'S NEW", "⌕  Buscar" to "⌕  Search", "Claro / Oscuro" to "Light / Dark", "Nuevo" to "New", "Guardar alimento en Mis alimentos" to "Save to My foods",
+private val EN = mapOf("Calendario" to "Calendar", "Hora" to "Time", "Mover" to "Move", "Eliminar" to "Delete", "Mover a" to "Move to", "🗑  Eliminar" to "🗑  Delete",
+    "Historial" to "History", "🕘  Historial" to "🕘  History", "Todavía no hay historial" to "No history yet", "Copia de seguridad" to "Backup", "Exportar / Importar" to "Export / Import",
+    "Para pasar tus datos a otro dispositivo: exporta y elige Google Drive; en el otro, importa ese archivo. No se sincroniza solo." to "To move your data to another device: export and pick Google Drive; import that file on the other one. It does not sync by itself.",
+    "⬆  Exportar datos" to "⬆  Export data", "⬇  Importar datos" to "⬇  Import data", "Copia guardada" to "Backup saved", "No se pudo guardar" to "Could not save",
+    "Archivo no válido" to "Invalid file", "Esto reemplaza los datos de este teléfono. ¿Continuar?" to "This replaces the data on this phone. Continue?", "Importar" to "Import", "Actualización disponible" to "Update available", "NOVEDADES" to "WHAT'S NEW", "⌕  Buscar" to "⌕  Search", "Claro / Oscuro" to "Light / Dark", "Nuevo" to "New", "Guardar alimento en Mis alimentos" to "Save to My foods",
     "Modificar cantidad" to "Edit amount", "GUARDAR CAMBIO" to "SAVE CHANGE", "Tú solo pones CALORÍAS y PROTEÍNA; el resto se calcula según tu objetivo:" to "You only enter CALORIES and PROTEIN; the rest is calculated for your goal:",
     "Rojo" to "Red", "Naranja" to "Orange", "Amarillo" to "Yellow", "Turquesa" to "Teal", "Índigo" to "Indigo", "Rosa" to "Pink", "Café" to "Brown", "Grafito" to "Graphite",
     "Durazno" to "Peach", "Bosque" to "Forest", "Cielo" to "Sky", "Chicle" to "Bubblegum", "Carbón" to "Charcoal", "Más tarde" to "Later", "★  Mis alimentos" to "★  My foods", "Mis alimentos" to "My foods", "Aún no has creado alimentos" to "No foods yet", "Mantén presionado para borrar" to "Long press to delete",
@@ -119,6 +127,8 @@ class MainActivity : ComponentActivity() {
     private var meal = "Snacks"
     private var screen = "home"
     private var calendarX: Int? = null
+    private val selected = mutableSetOf<Int>()
+    private lateinit var top: LinearLayout
     private var lastRing = 0f
     private var goingBack = false
     private val lastBars = IntArray(6)
@@ -151,6 +161,11 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL; fitsSystemWindows = true; val base = Color.parseColor(if (dark) "#101218" else "#F2F3F7")
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, sky(style))
         }
+        top = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = rounded(CARD, 30); elevation = dp(10).toFloat(); visibility = View.GONE
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        root.addView(top, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8) })
         root.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f))
         bar = LinearLayout(this).apply { background = rounded(CARD, 34); elevation = dp(10).toFloat() }
         fun quick() {
@@ -171,7 +186,7 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { if (screen == "home") finish() else back() }
+            override fun handleOnBackPressed() { if (screen != "home") back() else if (selected.isNotEmpty()) { selected.clear(); render() } else finish() }
         })
         Reminder.schedule(this)
         render()
@@ -240,7 +255,7 @@ class MainActivity : ComponentActivity() {
             val y = height / 2f
             paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(10).toFloat(); paint.color = TRACK
             c.drawCircle(x, y, r, paint)
-            paint.color = if (progress > 1f) Color.rgb(220, 60, 60) else BLUE
+            paint.color = if (progress > 1f) YELLOW else BLUE
             if (style.glow) paint.setShadowLayer(dp(7).toFloat(), 0f, 0f, paint.color)
             c.drawArc(x - r, y - r, x + r, y + r, -90f, 360f * (from + (to - from) * anim), false, paint)
             paint.clearShadowLayer()
@@ -262,6 +277,14 @@ class MainActivity : ComponentActivity() {
             else -> day.format(DateTimeFormatter.ofPattern(if (english) "MMMM d" else "d 'de' MMMM", locale))
         }
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        row.addView(centered("📅", 20f).apply {
+            setPadding(0, 0, dp(10), 0); contentDescription = tr("Calendario")
+            setOnClickListener {
+                DatePickerDialog(this@MainActivity, { _, y, m, d ->
+                    day = LocalDate.of(y, m + 1, d); followToday = day == LocalDate.now(); selected.clear(); render()
+                }, day.year, day.monthValue - 1, day.dayOfMonth).apply { datePicker.maxDate = System.currentTimeMillis() }.show()
+            }
+        })
         row.addView(text(title, 26f, INK, true), LinearLayout.LayoutParams(0, -2, 1f))
         if (pending() != null) row.addView(centered("⬇", 20f, Color.WHITE, true).apply {
             background = rounded(GREEN, 20); contentDescription = tr("Actualizar"); elevation = dp(4).toFloat()
@@ -276,12 +299,14 @@ class MainActivity : ComponentActivity() {
     /** Hoy queda al centro; los días futuros se ven en gris y no se pueden tocar. */
     private fun calendar() {
         val today = LocalDate.now()
-        val first = (prefs.all.keys.filter { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }.map { LocalDate.parse(it) } +
-            today.minusDays(60)).minOf { it.toEpochDay() }
+        val first = day.withDayOfMonth(1).toEpochDay()
+        val last = minOf(day.withDayOfMonth(day.lengthOfMonth()).toEpochDay(), today.toEpochDay() + 3)
         val row = LinearLayout(this)
+        val side = 3 * ((resources.displayMetrics.widthPixels - dp(28)) / 7)
+        row.setPadding(side, 0, side, 0)
         var todayCell: View? = null
         val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
-        for (n in first..today.toEpochDay() + 3) {
+        for (n in first..last) {
             val d = LocalDate.ofEpochDay(n)
             val active = d == day
             val future = d.isAfter(today)
@@ -293,12 +318,12 @@ class MainActivity : ComponentActivity() {
                 if (future) alpha = 0.45f
                 else setOnClickListener {
                     val older = d.isBefore(day)
-                    calendarX = scroll.scrollX; day = d; followToday = d == LocalDate.now(); render()
+                    calendarX = scroll.scrollX; selected.clear(); day = d; followToday = d == LocalDate.now(); render()
                     enter(2, older)
                 }
             }
             row.addView(cell, LinearLayout.LayoutParams((resources.displayMetrics.widthPixels - dp(28)) / 7 - dp(4), -2).apply { setMargins(dp(2), 0, dp(2), 0) })
-            if (d == today) todayCell = cell
+            if (active) todayCell = cell
         }
         list.addView(scroll, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         val keep = calendarX
@@ -335,6 +360,7 @@ class MainActivity : ComponentActivity() {
         footer.removeAllViews()
         footer.visibility = View.GONE
         bar.visibility = View.GONE
+        selected.clear(); top.visibility = View.GONE
         (list.parent as ScrollView).scrollTo(0, 0)
         list.addView(text("←  " + tr(title), 22f, INK, true).apply { setPadding(0, dp(4), 0, dp(16)); setOnClickListener { back() } })
     }
@@ -342,7 +368,8 @@ class MainActivity : ComponentActivity() {
     private fun back() {
         goingBack = true
         when (screen) {
-            "edit", "mine" -> addScreen(meal)
+            "edit", "mine", "history" -> addScreen(meal)
+            "backup" -> settings()
             "progressEdit" -> progressScreen()
             "appearance", "language", "usda", "goals", "progress", "contributors" -> settings()
             "intro" -> { val n = prefs.getInt("introStep", 0); if (n == 0) finish() else intro(n - 1, false) }
@@ -572,6 +599,137 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun toggle(i: Int) {
+        if (!selected.remove(i)) selected.add(i)
+        render()
+    }
+
+    private fun changeItems(indexes: Set<Int>, meal: String?) {
+        val items = log()
+        val out = JSONArray()
+        for (i in 0 until items.length()) {
+            val o = items.getJSONObject(i)
+            if (i !in indexes) out.put(o) else if (meal != null) out.put(o.put("meal", meal))
+        }
+        save(out); selected.clear(); render()
+    }
+
+    private fun mealChips(box: LinearLayout, skip: String?, pick: (String) -> Unit) {
+        val row = LinearLayout(this)
+        MEALS.filter { it != skip }.forEach { m ->
+            row.addView(centered(m, 13f, BLUE, true).apply {
+                setPadding(0, dp(12), 0, dp(12)); background = rounded(TRACK, 20); setOnClickListener { pick(m) }
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(6), dp(3), 0) })
+        }
+        box.addView(row)
+    }
+
+    /** Isla flotante superior para la selección múltiple. */
+    private fun selectionBar(moving: Boolean = false) {
+        top.removeAllViews()
+        top.visibility = if (selected.isEmpty()) View.GONE else View.VISIBLE
+        if (selected.isEmpty()) return
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        fun button(t: String, run: () -> Unit) = row.addView(text(t, 15f, BLUE, true).apply {
+            setPadding(dp(14), dp(6), dp(14), dp(6)); setOnClickListener { run() }
+        })
+        button("✕ ${selected.size}") { selected.clear(); render() }
+        button(tr("Mover")) { selectionBar(true) }
+        button("🗑 " + tr("Eliminar")) { changeItems(selected.toSet(), null) }
+        top.addView(row)
+        if (moving) mealChips(top, null) { changeItems(selected.toSet(), it) }
+    }
+
+    private fun detailScreen(i: Int) {
+        val o = log().getJSONObject(i)
+        open("detail", "Alimento")
+        card().apply {
+            addView(centered(o.getString("name"), 20f, INK, true))
+            addView(centered("${o.getDouble("grams")} ${o.optString("unit", "g")} ${if (o.has("time")) "· " + o.getString("time") else ""}", 14f, Color.GRAY))
+            KEYS.forEachIndexed { k, key -> addView(text("${tr(NAMES[k])}: ${"%.1f".format(o.optDouble(key, 0.0))}", 16f)) }
+        }
+        card().apply {
+            addView(text("Mover a", 16f, INK, true))
+            mealChips(this, o.optString("meal", "Snacks")) { changeItems(setOf(i), it) }
+        }
+        card().apply { action("🗑  Eliminar") { changeItems(setOf(i), null) } }
+    }
+
+    // 6 historial
+    private fun history() = JSONArray(prefs.getString("history", "[]"))
+
+    private fun remember(name: String, values: List<Double?>, serving: Double?, editable: Boolean, detail: String) {
+        val old = history()
+        val o = JSONObject().put("name", name).put("serving", serving ?: 0.0).put("editable", editable).put("detail", detail)
+        KEYS.forEachIndexed { i, k -> values[i]?.let { o.put(k, it) } }
+        val out = JSONArray().put(o)
+        for (i in 0 until old.length()) if (out.length() < 50 && old.getJSONObject(i).getString("name") != name) out.put(old.getJSONObject(i))
+        prefs.edit().putString("history", out.toString()).apply()
+    }
+
+    private fun historyScreen() {
+        open("history", "Historial")
+        val foods = history()
+        if (foods.length() == 0) list.addView(text("Todavía no hay historial", 14f, Color.GRAY))
+        else card().apply {
+            for (i in 0 until foods.length()) {
+                val o = foods.getJSONObject(i)
+                action(o.getString("name")) {
+                    edit(Food(o.getString("name"), KEYS.map { k -> o.optDouble(k).takeUnless { it.isNaN() } }, o.optBoolean("editable"),
+                        o.optString("detail"), o.optDouble("serving").takeIf { it > 0 }))
+                }
+            }
+        }
+    }
+
+    // 3 y 4 copia de seguridad (Drive aparece en el selector del teléfono)
+    private val exporter = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) runCatching {
+            val data = JSONObject()
+            prefs.all.filterKeys { it != "key" && it != "release" }.forEach { (k, v) ->
+                val type = when (v) { is Boolean -> "b"; is Int -> "i"; is Float -> "f"; is Long -> "l"; else -> "s" }
+                data.put(k, JSONObject().put("t", type).put("v", v.toString()))
+            }
+            contentResolver.openOutputStream(uri, "wt")!!.use { it.write(JSONObject().put("app", "KcalRatio").put("data", data).toString().toByteArray()) }
+        }.fold({ toast("Copia guardada") }, { toast("No se pudo guardar") })
+    }
+
+    private val importer = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            val json = JSONObject(contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() })
+            require(json.getString("app") == "KcalRatio")
+            json.getJSONObject("data")
+        }.fold({ confirmImport(it) }, { toast("Archivo no válido") })
+    }
+
+    private fun confirmImport(data: JSONObject) {
+        AlertDialog.Builder(this).setMessage(tr("Esto reemplaza los datos de este teléfono. ¿Continuar?"))
+            .setPositiveButton(tr("Importar")) { _, _ ->
+                runCatching {
+                    val key = prefs.getString("key", "")!!
+                    val e = prefs.edit().clear()
+                    data.keys().forEach { k ->
+                        val o = data.getJSONObject(k)
+                        val v = o.getString("v")
+                        when (o.getString("t")) {
+                            "b" -> e.putBoolean(k, v.toBoolean()); "i" -> e.putInt(k, v.toInt()); "f" -> e.putFloat(k, v.toFloat())
+                            "l" -> e.putLong(k, v.toLong()); else -> e.putString(k, v)
+                        }
+                    }
+                    e.putString("key", key).apply()
+                }.fold({ recreate() }, { toast("Archivo no válido") })
+            }.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun backupScreen() {
+        open("backup", "Copia de seguridad")
+        card().apply {
+            addView(text("Para pasar tus datos a otro dispositivo: exporta y elige Google Drive; en el otro, importa ese archivo. No se sincroniza solo.", 14f))
+            action("⬆  Exportar datos") { exporter.launch("KcalRatio-backup.json") }
+            action("⬇  Importar datos") { importer.launch(arrayOf("*/*")) }
+        }
+    }
+
     private fun waterCard() = card().apply {
         val key = "water_$day"
         val count = prefs.getInt(key, 0)
@@ -612,6 +770,20 @@ class MainActivity : ComponentActivity() {
     /** Última versión conocida, solo si es más nueva que la instalada. */
     private fun pending(): JSONObject? = prefs.getString("release", null)?.let { JSONObject(it) }
         ?.takeIf { newer(it.getString("tag_name").removePrefix("v")) }
+
+    private val spanish by lazy {
+        words.entries.associate { (es, en) -> en to es } + ("raw=crudo,cooked=cocido,fried=frito,roasted=asado,boiled=hervido,baked=horneado,grilled=a la parrilla,stewed=guisado,canned=en lata," +
+            "frozen=congelado,fresh=fresco,dried=seco,drained=escurrido,with=con,without=sin,and=y,or=o,in=en,salt=sal,added=añadido,meat=carne,only=solo,skin=piel,bone=hueso," +
+            "boneless=deshuesado,skinless=sin piel,fat=grasa,lean=magro,lowfat=bajo en grasa,whole=entero,white=blanco,brown=integral,red=rojo,green=verde,yellow=amarillo," +
+            "sweet=dulce,juice=jugo,sauce=salsa,soup=sopa,water=agua,broilers=pollo de engorda,fryers=para freír,leg=pierna,thigh=muslo,wing=ala,loin=lomo,steak=bistec," +
+            "cheddar=cheddar,greek=griego,plain=natural,flavor=sabor,vanilla=vainilla,chocolate=chocolate,mature=maduro,seeds=semillas,peeled=pelado,unsalted=sin sal")
+            .split(",").associate { it.substringBefore("=") to it.substringAfter("=") }
+    }
+
+    private fun toSpanish(name: String) = Regex("[A-Za-z]+").replace(name) { m ->
+        val w = m.value.lowercase()
+        spanish[w] ?: spanish[w.removeSuffix("s")] ?: spanish[w.removeSuffix("es")] ?: m.value
+    }.replaceFirstChar { it.uppercase() }
 
     private fun checkUpdate() = thread {
         runCatching {
@@ -740,7 +912,7 @@ class MainActivity : ComponentActivity() {
         }
         addView(HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = true; isScrollbarFadingEnabled = false; scrollBarSize = dp(4)
-            setPadding(0, 0, 0, dp(10)); addView(row)
+            row.setPadding(0, 0, 0, dp(18)); addView(row)
         })
         }
     }
@@ -798,6 +970,7 @@ class MainActivity : ComponentActivity() {
         entry("Idioma", if (english) "English" else "Español") { languageScreen() }
         entry("Clave USDA", if (prefs.getString("key", "").isNullOrBlank()) "Sin configurar" else "Guardada") { usdaScreen() }
         entry("Colaboradores", "") { contributorsScreen() }
+        entry("Copia de seguridad", "Exportar / Importar") { backupScreen() }
         socialRow()
     }
 
@@ -946,6 +1119,7 @@ class MainActivity : ComponentActivity() {
             action("▥  Escanear código de barras") { startScan() }
             action("◉  Fotografiar etiqueta") { permission.launch(Manifest.permission.CAMERA) }
             action("✎  Ingresar a mano") { edit(Food("", List(6) { null })) }
+            action("🕘  Historial") { historyScreen() }
         }
         var query: EditText? = null
         var results: LinearLayout? = null
@@ -1094,6 +1268,21 @@ class MainActivity : ComponentActivity() {
         footer.addView(sizeRow)
         size.onChange { refresh() }
 
+        var time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+        val timeRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val clock = text(time, 14f, INK)
+        val useTime = Switch(this).apply { text = tr("Hora") + "  "; textSize = 13f; setTextColor(Color.GRAY); isChecked = prefs.getBoolean("useTime", true) }
+        fun paintClock() { clock.setTextColor(if (useTime.isChecked) INK else Color.GRAY); clock.alpha = if (useTime.isChecked) 1f else 0.4f }
+        useTime.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("useTime", on).apply(); paintClock() }
+        clock.setPadding(dp(16), dp(6), dp(16), dp(6))
+        clock.setOnClickListener {
+            if (useTime.isChecked) TimePickerDialog(this, { _, h, m -> time = "%02d:%02d".format(h, m); clock.text = time },
+                time.substringBefore(":").toInt(), time.substringAfter(":").toInt(), true).show()
+        }
+        paintClock()
+        timeRow.addView(useTime); timeRow.addView(clock)
+        footer.addView(timeRow)
+
         val meals = LinearLayout(this).apply { visibility = View.GONE }
         val addRow = LinearLayout(this)
         val add = centered((if (english) "Add to " else "Agregar a ") + tr(meal), 17f, Color.WHITE, true).apply { setPadding(0, dp(14), 0, dp(14)) }
@@ -1121,6 +1310,8 @@ class MainActivity : ComponentActivity() {
                 val label = (name?.text?.toString() ?: f.name).ifBlank { "Alimento" }
                 val o = JSONObject().put("name", label).put("grams", q).put("unit", unit).put("meal", meal)
                 if (portion) o.put("portions", num(amount.text.toString()))
+                if (useTime.isChecked) o.put("time", time)
+                remember(label, List(KEYS.size) { per100(it) }, if (portion) num(size.text.toString()) else f.serving, f.editable, f.detail)
                 KEYS.forEachIndexed { i, k -> o.put(k, (per100(i) ?: 0.0) * q / 100) }
                 if (keep.isChecked) saveMine(label, List(KEYS.size) { per100(it) }, if (portion) num(size.text.toString()) else f.serving)
                 save(log().put(o)); render()
@@ -1166,7 +1357,7 @@ class MainActivity : ComponentActivity() {
                     ObjectAnimator.ofInt(this, "progress", lastBars[i], to).apply { duration = 900; startDelay = 150L + i * 90; start() }
                     progress = lastBars[i]
                     lastBars[i] = to
-                    progressTintList = ColorStateList.valueOf(BLUE)
+                    progressTintList = ColorStateList.valueOf(if (totals[i] <= g) BLUE else if (KEYS[i] == "sugar") RED else YELLOW)
                 })
             }
         }
@@ -1177,12 +1368,10 @@ class MainActivity : ComponentActivity() {
                 val o = all[i]
                 addView(View(context).apply { setBackgroundColor(TRACK) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(6); bottomMargin = dp(6) })
                 val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-                line.addView(text("${o.getString("name")}\n${if (o.has("portions")) "${o.getDouble("portions")} ${tr("porción")} · " else ""}${o.getDouble("grams")} ${o.optString("unit", "g")}  ·  ${fmt(o.optDouble("kcal", 0.0))} kcal", 14f).apply {
-                    setOnClickListener {
-                        AlertDialog.Builder(context).setMessage((if (english) "Delete " else "¿Borrar ") + o.getString("name") + "?")
-                            .setPositiveButton(if (english) "Delete" else "Borrar") { _, _ -> items.remove(i); save(items); render() }
-                            .setNegativeButton(android.R.string.cancel, null).show()
-                    }
+                line.addView(text("${o.getString("name")}\n${if (o.has("time")) o.getString("time") + " · " else ""}${if (o.has("portions")) "${o.getDouble("portions")} ${tr("porción")} · " else ""}${o.getDouble("grams")} ${o.optString("unit", "g")}  ·  ${fmt(o.optDouble("kcal", 0.0))} kcal", 14f).apply {
+                    if (i in selected) background = rounded(ColorUtils.blendARGB(CARD, BLUE, 0.4f), 10)
+                    setOnClickListener { if (selected.isEmpty()) detailScreen(i) else toggle(i) }
+                    setOnLongClickListener { toggle(i); true }
                 }, LinearLayout.LayoutParams(0, -2, 1f))
                 line.addView(text("✏️", 20f).apply { setPadding(dp(16), dp(10), dp(4), dp(10)); setOnClickListener { amountScreen(i) } })
                 addView(line)
@@ -1193,6 +1382,7 @@ class MainActivity : ComponentActivity() {
         }
         waterCard()
         Widgets.refresh(this)
+        selectionBar()
         list.addView(text("Datos: Open Food Facts (ODbL) y USDA FoodData Central", 11f, Color.GRAY))
     }
 
@@ -1206,7 +1396,17 @@ class MainActivity : ComponentActivity() {
 
     private fun get(url: String) = JSONObject(download(url))
 
+    /** Reintenta en silencio antes de mostrar un error. */
     private fun download(url: String): String {
+        repeat(2) { attempt ->
+            val result = runCatching { fetch(url) }
+            if (result.isSuccess || result.exceptionOrNull()?.message == "No encontrado") return result.getOrThrow()
+            Thread.sleep(800L * (attempt + 1))
+        }
+        return fetch(url)
+    }
+
+    private fun fetch(url: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
         c.setRequestProperty("User-Agent", "KcalRatio/1.0 (Android; codigo abierto)")
         c.connectTimeout = 15000; c.readTimeout = 20000
@@ -1228,7 +1428,7 @@ class MainActivity : ComponentActivity() {
         val a = p.getJSONArray("foodNutrients")
         val n = (0 until a.length()).map { a.getJSONObject(it) }.filter { it.has("value") }
             .associate { it.optString("nutrientNumber") to it.getDouble("value") }
-        return Food(p.getString("description"), USDA.map { ids -> ids.firstNotNullOfOrNull { n[it] } }, false, p.optString("foodCategory"),
+        return Food(p.getString("description").let { if (english) it else toSpanish(it) }, USDA.map { ids -> ids.firstNotNullOfOrNull { n[it] } }, false, p.optString("foodCategory"),
             p.optDouble("servingSize").takeIf { it > 0 })
     }
 
