@@ -54,6 +54,7 @@ private val OFF = listOf("energy-kcal_100g", "sugars_100g", "fiber_100g", "prote
 private val USDA = listOf(listOf("208", "958", "957"), listOf("269", "269.3"), listOf("291"), listOf("203"), listOf("205"), listOf("204"))
 
 private val MEALS = listOf("Desayuno", "Almuerzo", "Cena", "Snacks")
+private val GREEN = Color.rgb(30, 170, 90)
 private var BLUE = 0
 private var INK = 0
 private var TRACK = 0
@@ -95,7 +96,7 @@ internal fun styleOf(prefs: android.content.SharedPreferences): Style {
     return STYLES.firstOrNull { it.name == name } ?: STYLES.first { it.name == "Azul" }
 }
 
-private val EN = mapOf("⌕  Buscar" to "⌕  Search", "Claro / Oscuro" to "Light / Dark", "Nuevo" to "New", "Guardar alimento en Mis alimentos" to "Save to My foods",
+private val EN = mapOf("Actualización disponible" to "Update available", "NOVEDADES" to "WHAT'S NEW", "⌕  Buscar" to "⌕  Search", "Claro / Oscuro" to "Light / Dark", "Nuevo" to "New", "Guardar alimento en Mis alimentos" to "Save to My foods",
     "Modificar cantidad" to "Edit amount", "GUARDAR CAMBIO" to "SAVE CHANGE", "Tú solo pones CALORÍAS y PROTEÍNA; el resto se calcula según tu objetivo:" to "You only enter CALORIES and PROTEIN; the rest is calculated for your goal:",
     "Rojo" to "Red", "Naranja" to "Orange", "Amarillo" to "Yellow", "Turquesa" to "Teal", "Índigo" to "Indigo", "Rosa" to "Pink", "Café" to "Brown", "Grafito" to "Graphite",
     "Durazno" to "Peach", "Bosque" to "Forest", "Cielo" to "Sky", "Chicle" to "Bubblegum", "Carbón" to "Charcoal", "Más tarde" to "Later", "★  Mis alimentos" to "★  My foods", "Mis alimentos" to "My foods", "Aún no has creado alimentos" to "No foods yet", "Mantén presionado para borrar" to "Long press to delete",
@@ -175,6 +176,7 @@ class MainActivity : ComponentActivity() {
         Reminder.schedule(this)
         render()
         if (state == null && prefs.getBoolean("introDone", false)) checkUpdate()
+        if (state?.getString("screen") == "update") updateScreen()
         if (!prefs.getBoolean("introDone", false)) intro(prefs.getInt("introStep", 0))
         else when (state?.getString("screen")) {
             "goals" -> goalsScreen()
@@ -261,6 +263,10 @@ class MainActivity : ComponentActivity() {
         }
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         row.addView(text(title, 26f, INK, true), LinearLayout.LayoutParams(0, -2, 1f))
+        if (pending() != null) row.addView(centered("⬇", 20f, Color.WHITE, true).apply {
+            background = rounded(GREEN, 20); contentDescription = tr("Actualizar"); elevation = dp(4).toFloat()
+            setOnClickListener { updateScreen() }
+        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(4) })
         row.addView(text("⚙", 28f, BLUE).apply {
             contentDescription = "Ajustes"; setPadding(dp(16), dp(4), dp(4), dp(4)); setOnClickListener { settings() }
         })
@@ -595,13 +601,27 @@ class MainActivity : ComponentActivity() {
 
     private fun toEnglish(q: String) = plain(q).split(" ").filter { it !in listOf("de", "con", "sin", "la", "el") }.joinToString(" ") { words[it] ?: it }
 
+    private fun installed() = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+
+    private fun newer(version: String): Boolean {
+        fun number(v: String) = v.split(".").take(3).plus(listOf("0", "0")).take(3)
+            .fold(0L) { total, part -> total * 1000 + (part.toLongOrNull() ?: 0L) }
+        return number(version) > number(installed())
+    }
+
+    /** Última versión conocida, solo si es más nueva que la instalada. */
+    private fun pending(): JSONObject? = prefs.getString("release", null)?.let { JSONObject(it) }
+        ?.takeIf { newer(it.getString("tag_name").removePrefix("v")) }
+
     private fun checkUpdate() = thread {
         runCatching {
             val r = get("https://api.github.com/repos/itss-null/Kcalratio/releases/latest")
-            val new = r.getString("tag_name").removePrefix("v")
-            fun number(v: String) = v.split(".").fold(0L) { total, part -> total * 1000 + (part.toLongOrNull() ?: 0L) }
-            if (number(new) > number(packageManager.getPackageInfo(packageName, 0).versionName ?: "0"))
-                runOnUiThread { if (!isFinishing && !isDestroyed) updateDialog(new, r) }
+            prefs.edit().putString("release", r.toString()).apply()
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed && screen == "home") {
+                    if (pending() == null) render() else updateScreen()
+                }
+            }
         }
     }
 
@@ -626,19 +646,40 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun updateDialog(version: String, r: JSONObject) {
+    private fun updateScreen() {
+        val r = pending() ?: return render()
+        val version = r.getString("tag_name").removePrefix("v")
         val page = r.getString("html_url")
-        val apk = r.optJSONArray("assets")?.optJSONObject(0)?.optString("browser_download_url") ?: page
+        val asset = r.optJSONArray("assets")?.optJSONObject(0)
+        val apk = asset?.optString("browser_download_url") ?: page
         val body = r.optString("body").replace("\r", "")
         val notes = body.substringAfter(if (english) "## en" else "## es", body).substringBefore("\n## ").trim()
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(8), dp(24), 0)
-            addView(text("v$version ↗", 18f, BLUE, true).apply { setOnClickListener { openLink(page) } })
-            addView(text(notes))
+            .lines().joinToString("\n\n") { if (it.startsWith("- ")) "•  " + it.drop(2) else it }
+
+        open("update", "Actualización disponible")
+        card().apply {
+            background = rounded(ColorUtils.blendARGB(CARD, BLUE, 0.25f), 24)
+            addView(text(if (english) "Version $version is available" else "La versión $version está disponible", 20f, INK, true))
+            addView(text(if (english) "You have ${installed()}. Install on top: your data is kept." else "Tienes ${installed()}. Instala encima: tus datos se conservan.", 15f))
+            val size = (asset?.optLong("size") ?: 0L) / 1048576.0
+            addView(text("KcalRatio.apk · %.1f MB · GitHub ↗".format(size), 13f, Color.GRAY).apply { setOnClickListener { openLink(page) } })
         }
-        AlertDialog.Builder(this).setTitle(tr("Nueva actualización")).setView(ScrollView(this).apply { addView(box) })
-            .setPositiveButton(tr("Actualizar")) { _, _ -> install(apk) }
-            .setNegativeButton(tr("Más tarde"), null).show()
+        list.addView(text("NOVEDADES", 13f, Color.GRAY, true))
+        card().apply {
+            addView(text("KcalRatio $version", 17f, INK, true))
+            addView(text(notes, 15f))
+        }
+
+        footer.visibility = View.VISIBLE
+        lift(footer)
+        val row = LinearLayout(this)
+        fun button(label: String, color: Int, textColor: Int, run: () -> Unit) = row.addView(
+            centered(label, 16f, textColor, true).apply {
+                setPadding(0, dp(15), 0, dp(15)); background = rounded(color, 24); setOnClickListener { run() }
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(4), dp(4), 0) })
+        button("Más tarde", TRACK, INK) { back() }
+        button("Actualizar", GREEN, Color.WHITE) { install(apk) }
+        footer.addView(row)
     }
 
     /** Reparte las calorías restantes según el objetivo, a partir de calorías y proteína. */
